@@ -20,7 +20,6 @@ import base64
 import io
 import os
 import struct
-import zlib
 
 import pytest
 from rich.console import Console
@@ -358,9 +357,11 @@ def test_kitty_answering_the_probe_gets_pixels():
 
 
 def test_old_kitty_is_told_to_update():
+    # Since 4.9 an old kitty draws pixel graphs too, placed directly
+    # (test_v49) — and is still told what updating would bring.
     replies = _replies("\x1bP>|kitty(0.26.5)\x1b\\", "\x1b_Gi=31;OK\x1b\\", DA1)
     info = termcaps.detect({"TERM": "xterm-kitty"}, replies)
-    assert not info.placeholders and info.graphics_mode() == "text"
+    assert not info.placeholders and info.image_protocol() == "kitty-direct"
     assert "0.28.0" in info.graphics_reason()
 
 
@@ -384,11 +385,9 @@ def test_feature_query_decides_when_answered():
     assert info.placeholders and info.feature_query
 
 
+# WezTerm, Konsole and iTerm2 draw pixel graphs since 4.9 (test_v49).
 @pytest.mark.parametrize("env,name", [
-    ({"TERM_PROGRAM": "WezTerm", "TERM_PROGRAM_VERSION": "20240203"}, "wezterm"),
-    ({"KONSOLE_VERSION": "230804"}, "konsole"),
     ({"VTE_VERSION": "7600"}, "vte"),
-    ({"TERM_PROGRAM": "iTerm.app"}, "iterm2"),
     ({"WT_SESSION": "x"}, "windows-terminal"),
     ({"TERM_PROGRAM": "Apple_Terminal"}, "apple-terminal"),
     ({"TERM": "alacritty"}, "alacritty"),
@@ -888,7 +887,7 @@ def test_every_button_on_every_tab_runs_without_a_bug(tmp_path, monkeypatch):
                 "wildcard_resolver": []}
 
     monkeypatch.setattr(typosquat, "scan", no_squat)
-    from netzilla.local import tls_quick, dns_whois
+    from netzilla.local import tls_quick
     from netzilla.local.runner import CommandResult
 
     async def quick_openssl(*a, **k):

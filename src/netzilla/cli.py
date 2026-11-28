@@ -4,6 +4,10 @@
     netzilla --theme amber-phosphor
     netzilla --tab wifi            open on a tab (its name, any case)
     netzilla --graphics text       force text graphs (auto | pixel | text)
+    netzilla --images sixel        pixel graphs as Sixel (auto | kitty | iterm2 |
+                                   kitty-direct | sixel)
+    netzilla --colours 256         draw in 256 colours (auto | truecolor | 256 | 16)
+    netzilla --glyphs quadrant     block characters (auto | sextant | quadrant | half)
     netzilla --terminal            show what netzilla detects about this terminal
     netzilla --window              netzilla in a window of its own (needs tkinter)
     netzilla --offline             local tools only, no network calls
@@ -40,6 +44,15 @@ ONE_SHOT = {
 NO_TARGET = {"status", "sweep"}
 
 
+def _colour_choice(value: str) -> str:
+    value = value.strip().lower()
+    value = {"24-bit": "truecolor", "24bit": "truecolor", "rgb": "truecolor"}.get(value, value)
+    if value not in ("auto", "truecolor", "256", "16"):
+        raise argparse.ArgumentTypeError(
+            f"invalid choice: '{value}' (choose from auto, truecolor, 256, 16)")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="netzilla",
@@ -63,9 +76,27 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--graphics", choices=("auto", "pixel", "text"), type=str.lower,
-        help="draw graphs as pixels (kitty, Ghostty, Windows Terminal, WezTerm), "
-             "as text, or decide automatically (the default; also set on the "
-             "SETTINGS tab)",
+        help="draw graphs as pixels (kitty, Ghostty, Konsole, WezTerm, iTerm2, "
+             "Windows Terminal, foot, xterm, mlterm), as text, or decide "
+             "automatically (the default; also set on the SETTINGS tab)",
+    )
+    parser.add_argument(
+        "--images", choices=("auto", "kitty", "iterm2", "kitty-direct", "sixel"),
+        type=str.lower,
+        help="how pixel graphs reach the terminal: kitty images with Unicode "
+             "placeholders, iTerm2 inline images, kitty images placed directly, or "
+             "Sixel (default auto: the best this terminal has; also on SETTINGS)",
+    )
+    parser.add_argument(
+        "--colours", "--colors", dest="colours", type=_colour_choice,
+        metavar="{auto,truecolor,256,16}",
+        help="the colours netzilla draws in (default auto: what the terminal has)",
+    )
+    parser.add_argument(
+        "--glyphs", choices=("auto", "sextant", "quadrant", "half"), type=str.lower,
+        help="block characters for text art and graphs: sextants (2 x 3 to a cell), "
+             "quadrants (2 x 2) or half blocks (default auto: what the terminal draws "
+             "cleanly)",
     )
     parser.add_argument(
         "--no-probe", action="store_true",
@@ -187,6 +218,9 @@ def _main(argv: list[str] | None = None) -> int:
         offline=args.offline,
         start_tab=args.tab,
         graphics=args.graphics,
+        images=args.images,
+        colours=args.colours,
+        glyphs=args.glyphs,
     )
     app.run()
     return 0
@@ -199,25 +233,48 @@ def _terminal_report(args) -> int:
     info = termcaps.startup(allow_probe=not args.no_probe)
     config = Config.load(args.config)
     setting = args.graphics or config.graphics
-    mode = info.graphics_mode(setting)
+    images = getattr(args, "images", None) or config.images
+    colours = getattr(args, "colours", None) or config.colours
+    glyphs = getattr(args, "glyphs", None) or config.glyphs
+    mode = info.graphics_mode(setting, images)
+    protocol = info.image_protocol(images)
     cell = f"{info.cell_px[0]} x {info.cell_px[1]} px" if info.cell_px else "not reported"
+    if info.cell_px and info.cell_how:
+        cell += f" — from {info.cell_how}"
+    depth = termcaps.COLOUR_NAMES.get(info.colours, "unknown")
+    if info.colours_how:
+        depth += f" ({info.colours_how})"
+    system = info.colour_system(colours)
+    tier = info.glyph_tier(glyphs)
+    options = ", ".join(termcaps.PROTOCOL_NAMES[p] for p in info.image_options()) or "none"
     rows = [
         ("Terminal", info.where),
         ("Identified by", info.identified_by + (" (asked the terminal)" if info.probed else
                                                 " (it was not asked)")),
+        ("Colours", depth),
         ("Truecolour", "yes" if info.truecolor else "no"),
         ("kitty graphics", "yes" if info.kitty_graphics else "no"),
         ("Unicode placeholders", "yes" if info.placeholders else "no"),
         ("Sixel", "yes" if info.sixel else "no"),
-        ("Pixel graphs use", "Sixel" if info.image_protocol() == "sixel"
-         else "kitty graphics protocol"),
+        ("Images it draws", options),
+        ("Pixel graphs use", ("Sixel" if protocol == "sixel"
+                              else termcaps.PROTOCOL_NAMES.get(protocol, protocol))
+         + ("" if mode == "pixel" else " (if Pixel is chosen)")),
         ("Cell size", cell),
+        ("Block characters", termcaps.GLYPH_NAMES.get(info.glyphs, info.glyphs)
+         + (f" ({info.glyphs_how})" if info.glyphs_how else "")),
+        ("Braille", "yes" if info.braille else "no"),
+        ("Ambiguous width", "double (set it to narrow in the terminal)"
+         if info.ambiguous_wide else "single" if info.probed else "not measured"),
         ("Hyperlinks", "yes" if info.hyperlinks else "no"),
         ("Clipboard (OSC 52)", "yes" if info.clipboard else "no / unknown"),
         ("Notifications", info.notify or "none"),
         ("Graphics setting", setting),
+        ("Images setting", images),
+        ("Colours setting", colours + (f" (netzilla draws in {system})" if system else "")),
+        ("Glyphs setting", glyphs + ("" if glyphs == tier else f" ({tier})")),
         ("Graphs will be drawn as", mode),
-        ("Why", info.graphics_reason()),
+        ("Why", info.graphics_reason(images)),
     ]
     width = max(len(k) for k, _v in rows)
     for key, value in rows:

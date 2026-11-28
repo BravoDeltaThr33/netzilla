@@ -48,6 +48,12 @@ _OLD_DEFAULT_AGENT = re.compile(r"^netzilla/\d+(\.\d+)* \(\+https://github\.com/
 # show them (kitty, Ghostty) and text everywhere else; "pixel" and "text"
 # force one or the other.
 GRAPHICS_MODES = ("auto", "pixel", "text")
+# How netzilla fits the terminal (termcaps.py finds out; these override it):
+# the image protocol pixel graphs use, the colours Textual draws in, and the
+# block characters the banner art and text graphs are made of.
+IMAGE_MODES = ("auto", "kitty", "iterm2", "kitty-direct", "sixel")
+COLOUR_MODES = ("auto", "truecolor", "256", "16")
+GLYPH_MODES = ("auto", "sextant", "quadrant", "half")
 
 
 @dataclass(frozen=True)
@@ -140,6 +146,9 @@ class Config:
     # [display]
     graphics: str = "auto"
     notify: bool = True          # desktop notification when a long run ends
+    images: str = "auto"         # IMAGE_MODES
+    colours: str = "auto"        # COLOUR_MODES
+    glyphs: str = "auto"         # GLYPH_MODES
     # [window] netzilla's own window (netzilla --window, netzilla.exe)
     window_font_size: int = 0    # text size in pixels; 0 = fit DASH to the screen
     window_crt: bool = True      # phosphor glow and scanlines over the window
@@ -191,6 +200,12 @@ class Config:
             mode = str(display.get("graphics", cfg.graphics)).strip().lower()
             cfg.graphics = mode if mode in GRAPHICS_MODES else "auto"
             cfg.notify = bool(display.get("notify", cfg.notify))
+            for key, allowed in (("images", IMAGE_MODES), ("colours", COLOUR_MODES),
+                                 ("glyphs", GLYPH_MODES)):
+                value = str(display.get(key, "auto")).strip().lower()
+                if key == "colours" and value in ("24-bit", "24bit", "rgb"):
+                    value = "truecolor"
+                setattr(cfg, key, value if value in allowed else "auto")
 
         window = raw.get("window", {})
         if isinstance(window, dict):
@@ -216,6 +231,9 @@ class Config:
             "display": {
                 "graphics": self.graphics if self.graphics in GRAPHICS_MODES else "auto",
                 "notify": self.notify,
+                "images": self.images if self.images in IMAGE_MODES else "auto",
+                "colours": self.colours if self.colours in COLOUR_MODES else "auto",
+                "glyphs": self.glyphs if self.glyphs in GLYPH_MODES else "auto",
             },
             "window": {
                 "font_size": int(self.window_font_size or 0),

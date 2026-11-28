@@ -1280,13 +1280,14 @@ def test_older_or_silent_windows_terminals_say_what_to_do():
 
 
 def test_wezterm_uses_sixel_once_it_knows_the_cell_size():
+    # On Windows; elsewhere WezTerm gets iTerm2 inline images (4.9, test_v49).
     env = {"TERM_PROGRAM": "WezTerm", "TERM_PROGRAM_VERSION": "20240203-110809-5046fc22"}
     reply = b"\x1bP>|WezTerm 20240203-110809-5046fc22\x1b\\" + b"\x1b[6;19;9t" + WT_DA1
-    info = termcaps.detect(env, reply)
+    info = termcaps.detect(env, reply, windows=True)
     assert info.name == "wezterm" and info.sixel and info.cell_px == (9, 19)
     assert info.graphics_mode("auto") == "pixel" and info.image_protocol() == "sixel"
     assert info.sixel_cell() is None
-    blind = termcaps.detect(env, b"\x1bP>|WezTerm 20240203\x1b\\" + WT_DA1)
+    blind = termcaps.detect(env, b"\x1bP>|WezTerm 20240203\x1b\\" + WT_DA1, windows=True)
     assert blind.graphics_mode("auto") == "text" and "cell size" in blind.graphics_reason()
 
 

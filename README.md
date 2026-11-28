@@ -8,13 +8,13 @@ network admin actually reaches for — plus the local tools (`dig`, `whois`,
 Twenty-one tabs, seventeen dark colour themes, **free and open data sources
 only**, and zero setup to start using most of it. Runs on **Linux, macOS and
 Windows**, in a terminal or in a window of its own — `netzilla.exe` on
-Windows. **Version 4.8.0.**
+Windows. **Version 4.9.0.**
 
-- **Pixel graphs in kitty, Ghostty, Windows Terminal and WezTerm.** Live
-  Wi-Fi signal, a channel spectrum, interface rates and the speed test are
-  drawn as real anti-aliased images in terminals that can show them, and as
-  text everywhere else — netzilla asks the terminal what it is and decides
-  for itself.
+- **Pixel graphs in kitty, Ghostty, Konsole, WezTerm, iTerm2, Windows
+  Terminal, foot, xterm and mlterm.** Live Wi-Fi signal, a channel spectrum,
+  interface rates and the speed test are drawn as real anti-aliased images
+  in terminals that can show them, and as clean text everywhere else —
+  netzilla asks the terminal what it can do and takes the best of it.
 - **Its own window, too.** `netzilla.exe` (or `netzilla --window`) opens
   netzilla in a window drawn the way Ghostty draws it, pixel graphs and
   all, with a CRT glow — no terminal and nothing else to install.
@@ -23,6 +23,27 @@ Windows. **Version 4.8.0.**
   key, in both cases, is exercised by the test suite.
 
 ![LIVE AIR in kitty — every Wi-Fi network graphed live](docs/showcase/live-air.gif)
+
+## What's new in 4.9
+
+The best picture each terminal can draw. kitty and Ghostty set the standard;
+netzilla now gets as close to it as every other terminal allows, by itself.
+At start-up it asks the terminal which kinds of image it draws, its colours,
+its cell size and whether it draws sextants itself, and takes the best of
+each. `netzilla --terminal` and DASH's TERMINAL panel say what it chose.
+
+![DASH's banner in kitty (the Ghostty look), Konsole, mlterm, xterm, Tilix and rxvt-unicode](docs/showcase/24-terminals.png)
+
+| | |
+|---|---|
+| **Pixel graphs in more terminals** | **Konsole** 22.04+ and kitty older than 0.28 draw kitty images placed directly; **iTerm2**, **WezTerm** and **mlterm** draw iTerm2 inline images; **foot** and **xterm** in VT340 mode draw Sixel by themselves, not only Windows Terminal. The graphs, the banner and the beast's breath look as they do in kitty and Ghostty; xterm's 1000-pixel Sixel limit is met by sending big pictures in pieces. |
+| **Clean text everywhere else** | Tilix, GNOME Terminal and other VTE terminals, Alacritty, rxvt-unicode and st keep text graphs. Where sextants come from the font (xterm, rxvt-unicode, st, mlterm, iTerm2, Terminal.app, PuTTY) text art is drawn in quadrants, which every font has; on the Linux console in half blocks and 16 colours. A terminal that draws sextants or `·` two cells wide is caught. |
+| **Colours** | 24-bit colour is found by asking the terminal when `$COLORTERM` doesn't say; 256-colour terminals get 256. mlterm's bold text no longer comes out on white. |
+| **Names** | Tilix shows as *Tilix (VTE 0.76.0)*; rxvt-unicode, st, mlterm, mintty, PuTTY and the JetBrains terminal are recognised; the cell size is found four ways. |
+| **Your choice wins** | SETTINGS → DISPLAY gains **IMAGES** (auto, kitty, iTerm2, kitty placed directly, Sixel), **COLOURS** (auto, 24-bit, 256, 16) and **GLYPHS** (auto, sextants, quadrants, half blocks), also in the command palette and saved; `--images`, `--colours` and `--glyphs` set them for one run. |
+| **Fixed** | <kbd>F1</kbd>–<kbd>F12</kbd> leave a tab even when one of its buttons has the focus; DASH fits a 160 × 50 Tilix window again; SETTINGS opened first no longer says graphs are text when they are pixels; a terminal that has only just opened gets a second to answer netzilla's questions, so its pixel graphs no longer fall back to text now and then; SETTINGS no longer says keys come pre-filled (netzilla has shipped with none since 4.6.0). |
+
+![SETTINGS → DISPLAY with the new IMAGES, COLOURS and GLYPHS choices](docs/showcase/17-settings-display.png)
 
 ## What's new in 4.8
 
@@ -65,7 +86,7 @@ differ:
 | **CAPTURE** | Wireshark with ChmodBPF, or a sudo session | Wireshark with Npcap; no tcpdump |
 | **FLOW** | Process names for your own programs without sudo | Everything |
 | **DIAG** | `mtr` needs root (AUTHENTICATE or sudo) | `tracert` and `pathping` |
-| **Pixel graphs** | kitty, Ghostty and WezTerm | Windows Terminal 1.22+ and WezTerm (Sixel); text graphs in older Windows Terminals |
+| **Pixel graphs** | kitty, Ghostty, iTerm2 and WezTerm | Windows Terminal 1.22+ and WezTerm (Sixel); text graphs in older Windows Terminals |
 
 ## What's new in 4.6
 
@@ -186,8 +207,9 @@ Most of it needs no API key and no root.
 
 ## Pixels where the terminal can draw them, text everywhere else
 
-netzilla asks the terminal what it is before the interface starts (about a
-third of a second) and draws graphs in whichever form will work:
+netzilla asks the terminal what it is before the interface starts (most
+answer in a few hundredths of a second) and draws graphs in whichever form
+will work:
 
 | kitty / Ghostty | any other terminal |
 |---|---|
@@ -196,35 +218,49 @@ third of a second) and draws graphs in whichever form will work:
 
 The image sits exactly where the text graph would: labels, axes and channel
 numbers stay as text, so nothing moves when you switch. Pixels are used only
-where they are known to work — kitty 0.28+, Ghostty 1.0+, or any terminal
-that answers the kitty feature query with Unicode-placeholder support, and
-inside tmux when `allow-passthrough` and 24-bit colour are on (netzilla asks
-tmux which terminal you're attached from) — and, through Sixel, Windows
-Terminal 1.22+ and WezTerm, whose pictures netzilla redraws after every
-screen update. Other terminals that report Sixel (xterm in VT340 mode,
-foot…) can have them by choosing Pixel; Konsole, GNOME Terminal and the rest
-get text graphs.
+where they are known to work, in the best form the terminal has:
+
+| Terminal | How the pictures get there |
+|---|---|
+| kitty 0.28+, Ghostty 1.0+, and tmux around them with `allow-passthrough` and 24-bit colour on | kitty images with Unicode placeholders: the pictures move with the text |
+| Konsole 22.04+, kitty older than 0.28 | kitty images placed directly, beneath the text |
+| iTerm2, WezTerm, mlterm | iTerm2 inline images |
+| Windows Terminal 1.22+, WezTerm on Windows, foot, xterm in VT340 mode | Sixel |
+| Tilix, GNOME Terminal, Alacritty, rxvt-unicode, st, the Linux console… | text graphs, in sextants, quadrants or half blocks — whichever the terminal draws cleanly |
+
+For every kind but the first, netzilla puts each picture back after every
+screen update, cropped to what's visible and around anything on top of it.
 
 ```console
 $ netzilla --terminal
 Terminal                 Ghostty 1.2.3
 Identified by            XTVERSION reply (asked the terminal)
+Colours                  24-bit (COLORTERM)
 Truecolour               yes
 kitty graphics           yes
 Unicode placeholders     yes
 Sixel                    no
-Pixel graphs use         kitty graphics protocol
-Cell size                10 x 21 px
+Images it draws          kitty images (Unicode placeholders)
+Pixel graphs use         kitty images (Unicode placeholders)
+Cell size                10 x 21 px — from the terminal (CSI 16 t)
+Block characters         sextants (it draws them itself)
+Braille                  yes
+Ambiguous width          single
 Hyperlinks               yes
 Clipboard (OSC 52)       yes
 Notifications            osc777
 Graphics setting         auto
+Images setting           auto
+Colours setting          auto
+Glyphs setting           auto (sextant)
 Graphs will be drawn as  pixel
 Why                      Ghostty 1.2.3 draws kitty-protocol images with Unicode placeholders — graphs are drawn in pixels.
 ```
 
-Choose **Auto** (default), **Pixel** or **Text** on SETTINGS → DISPLAY, or
-for one run with `netzilla --graphics text`.
+Choose **Auto** (default), **Pixel** or **Text** on SETTINGS → DISPLAY, and
+beside it the kind of image, the colours and the block characters — or for
+one run with `netzilla --graphics text`, `--images sixel`, `--colours 256`
+or `--glyphs quadrant`.
 
 ## The WIFI tab — everything for a Wi-Fi problem, live
 
@@ -388,7 +424,7 @@ Then, on any of them:
 
 ```bash
 cd ~/Downloads
-tar -xzf netzilla-4.8.0.tar.gz
+tar -xzf netzilla-4.9.0.tar.gz
 cd netzilla
 pipx install .
 netzilla --terminal    # optional: what netzilla sees in this terminal
@@ -407,12 +443,12 @@ and double-click it.
 Upgrading from an older version: same steps, but `pipx install --force .`.
 Your theme and settings are kept.
 
-For pixel graphs, run netzilla in [kitty](https://sw.kovidgoyal.net/kitty/)
-0.28+ or [Ghostty](https://ghostty.org/) 1.0+ (the kitty packaged for Ubuntu
-22.04 / Mint 21 is too old — use kitty's own installer; README.txt §3 has the
-commands for both), in [WezTerm](https://wezterm.org/), or on Windows in
-Windows Terminal 1.22+. In tmux, add `set -g allow-passthrough on` to
-`~/.tmux.conf` (kitty and Ghostty).
+For pixel graphs at their best, run netzilla in [kitty](https://sw.kovidgoyal.net/kitty/)
+0.28+ or [Ghostty](https://ghostty.org/) 1.0+ (README.txt §3 has the
+commands for both); Konsole, [WezTerm](https://wezterm.org/), iTerm2, foot,
+`xterm -ti vt340`, mlterm and, on Windows, Windows Terminal 1.22+ draw them
+too. In tmux, add `set -g allow-passthrough on` to `~/.tmux.conf` (kitty
+and Ghostty).
 
 `netzilla` opens straight to the DASH tab. Every tab tells you exactly which
 package to install if a tool it wraps is missing — check `DIAG → TOOL CHECK`
@@ -477,7 +513,7 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-1034 tests. Everything is exercised with recorded or mocked responses and a
+1073 tests. Everything is exercised with recorded or mocked responses and a
 fake terminal; macOS and Windows are faked with their tools' recorded output
 and the Windows API structures built byte by byte, and DNS servers, sockets and
 the Windows console are fakes. One test opens netzilla's real window and is

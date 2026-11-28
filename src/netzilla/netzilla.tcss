@@ -614,3 +614,12 @@ Switch {
 CommandPalette {
     background: transparent;
 }
+
+/* SETTINGS → DISPLAY: images, colours and glyphs side by side. */
+.display-selects {
+    height: auto;
+}
+
+.display-selects > Select {
+    width: 1fr;
+}

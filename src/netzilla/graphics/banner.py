@@ -20,7 +20,9 @@ towards white, touched with the accent. They are shown
     fire_png), so the loop only swaps which image those cells show;
   * anywhere else as sextants — each character cell split into 2 × 3 —
     shaded: a cell wholly inside a picture takes two colours, its bright
-    sixths in one and the rest in the other.
+    sixths in one and the rest in the other. A terminal that can't draw
+    sextants cleanly gets quadrants (2 × 2) instead, and the Linux console
+    half blocks (1 × 2), shaded the same way.
 
 The sides need room: a window too narrow for them gets the title alone.
 """
@@ -349,12 +351,30 @@ def sextant(bits: int) -> str:
     return chr(0x1FB00 + bits - 1 - (bits > 21) - (bits > 42))
 
 
-def _grid(kind: str, picture, cols: int, rows: int, cell_w: int, cell_h: int):
-    """`picture` (a picture's brightness, shape or breath) on the sextant
-    grid: one value per sixth, laid out as _art lays the picture out."""
+# Each tier's split of a cell: (across, down).
+TIERS = {"sextant": (2, 3), "quadrant": (2, 2), "half": (1, 2)}
+_QUADRANT_CHARS = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█"      # by bits: 0 top-left, 1 top-right, 2, 3 below
+_HALF_CHARS = " ▀▄█"                    # by bits: 0 top, 1 bottom
+
+
+def tier_char(tier: str, bits: int) -> str:
+    """The character lighting the parts `bits` of a cell split as `tier`
+    splits it (row by row, left to right)."""
+    if tier == "quadrant":
+        return _QUADRANT_CHARS[bits & 15]
+    if tier == "half":
+        return _HALF_CHARS[bits & 3]
+    return sextant(bits)
+
+
+def _grid(kind: str, picture, cols: int, rows: int, cell_w: int, cell_h: int,
+          split: tuple[int, int] = (2, 3)):
+    """`picture` (a picture's brightness, shape or breath) on the grid of
+    cell parts (sixths by default): one value per part, laid out as _art
+    lays the picture out."""
     W, H = cols * cell_w, rows * cell_h
     x, y, w, h = _box(kind, W, H)
-    grid_w, grid_h = cols * 2, rows * 3
+    grid_w, grid_h = cols * split[0], rows * split[1]
     small = picture.resize((max(1, round(w / W * grid_w)), max(1, round(h / H * grid_h))),
                            Image.BOX)
     grid = Image.new("L", (grid_w, grid_h), 0)
@@ -370,24 +390,26 @@ def _hex(colour: tuple[int, int, int]) -> str:
 @lru_cache(maxsize=64)
 def cells(kind: str, cols: int, rows: int, scheme: tuple[str, ...],
           cell_w: int = 10, cell_h: int = 20,
-          frame: int = 0) -> tuple[tuple[tuple[str, str, str], ...], ...]:
-    """A picture as sextants: rows of (character, colour, background) cells
-    — the colour "" where a cell is empty, the background "" unless the cell
-    is wholly inside the picture. A cell on a picture's edge lights the
-    sixths inside it; a cell wholly inside lights its bright sixths in one
-    colour and fills the rest with the colour of its dark ones. The beast's
-    breath is as in `frame`."""
+          frame: int = 0, tier: str = "sextant") -> tuple[tuple[tuple[str, str, str], ...], ...]:
+    """A picture as sextants (or, by `tier`, quadrants or half blocks):
+    rows of (character, colour, background) cells — the colour "" where a
+    cell is empty, the background "" unless the cell is wholly inside the
+    picture. A cell on a picture's edge lights the parts inside it; a cell
+    wholly inside lights its bright parts in one colour and fills the rest
+    with the colour of its dark ones. The beast's breath is as in `frame`."""
+    across, down = split = TIERS.get(tier, TIERS["sextant"])
+    parts = across * down
     table = _gradient(scheme)
     picture = PICTURES[kind].file
-    bright = _grid(kind, _load(picture), cols, rows, cell_w, cell_h).load()
-    shape = _grid(kind, _shape(kind), cols, rows, cell_w, cell_h).load()
+    bright = _grid(kind, _load(picture), cols, rows, cell_w, cell_h, split).load()
+    shape = _grid(kind, _shape(kind), cols, rows, cell_w, cell_h, split).load()
     fire = None
     if kind == "beast":
-        fire_grid = _grid(kind, _load(FIRE_MASK), cols, rows, cell_w, cell_h)
+        fire_grid = _grid(kind, _load(FIRE_MASK), cols, rows, cell_w, cell_h, split)
         fire = fire_grid.load()
         start, end = _fire_span(fire_grid.point(lambda v: 255 if v >= 128 else 0))
         flames = [_fire_at(scheme, frame, max(0.0, (x - start) / (end - start)))
-                  for x in range(cols * 2)]
+                  for x in range(cols * across)]
 
     def shade(x: int, y: int) -> tuple[int, int, int]:
         value = min(255, int(bright[x, y] * 1.05) + 12)
@@ -404,24 +426,26 @@ def cells(kind: str, cols: int, rows: int, scheme: tuple[str, ...],
     for row in range(rows):
         line = []
         for col in range(cols):
-            spots = [(col * 2 + k % 2, row * 3 + k // 2) for k in range(6)]
+            spots = [(col * across + k % across, row * down + k // across)
+                     for k in range(parts)]
             inside = [shape[x, y] >= 128 for x, y in spots]
             values = [bright[x, y] for x, y in spots]
             if not any(inside):
                 line.append((" ", "", ""))
                 continue
             if not all(inside) or max(values) - min(values) < 18:
-                lit = [k for k in range(6) if inside[k]]
-                line.append((sextant(sum(1 << k for k in lit)), mean([spots[k] for k in lit]), ""))
+                lit = [k for k in range(parts) if inside[k]]
+                line.append((tier_char(tier, sum(1 << k for k in lit)),
+                             mean([spots[k] for k in lit]), ""))
                 continue
-            # Wholly inside: split the six into dark and bright where they
+            # Wholly inside: split the parts into dark and bright where they
             # differ most, the bright ones lit.
-            order = sorted(range(6), key=lambda k: values[k])
-            split = max(range(1, 6), key=lambda n: n * (6 - n) * (
-                sum(values[k] for k in order[n:]) / (6 - n)
+            order = sorted(range(parts), key=lambda k: values[k])
+            cut = max(range(1, parts), key=lambda n: n * (parts - n) * (
+                sum(values[k] for k in order[n:]) / (parts - n)
                 - sum(values[k] for k in order[:n]) / n) ** 2)
-            lit, dark = order[split:], order[:split]
-            line.append((sextant(sum(1 << k for k in lit)), mean([spots[k] for k in lit]),
-                         mean([spots[k] for k in dark])))
+            lit, dark = order[cut:], order[:cut]
+            line.append((tier_char(tier, sum(1 << k for k in lit)),
+                         mean([spots[k] for k in lit]), mean([spots[k] for k in dark])))
         out.append(tuple(line))
     return tuple(out)

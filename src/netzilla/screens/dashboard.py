@@ -73,18 +73,26 @@ SOURCE_WORDS = {
 }
 
 
+# How the TERMINAL panel names what netzilla draws with.
+SHORT_PROTOCOL = {"kitty": "kitty images", "iterm2": "iTerm2 images",
+                  "kitty-direct": "kitty, direct", "sixel": "Sixel"}
+COLOUR_WORDS = {"truecolor": "24-bit", "256": "256 colours", "16": "16 colours"}
+GLYPH_WORDS = {"sextant": "sextants", "quadrant": "quadrants", "half": "half blocks"}
+
+
 def text_banner(lines, side: int, palette, cell_w: int = 10, cell_h: int = 20,
-                frame: int = 0) -> Text:
+                frame: int = 0, tier: str = "sextant") -> Text:
     """The banner in characters: the title as it always was (coloured by the
-    stylesheet), with the two pictures beside it as sextants when `side`
-    allows, the beast's breath as in `frame`. Every line is the same width,
-    so centring keeps them lined up."""
+    stylesheet), with the two pictures beside it as sextants (or quadrants,
+    or half blocks: `tier`) when `side` allows, the beast's breath as in
+    `frame`. Every line is the same width, so centring keeps them lined up."""
     if not side:
         return Text("\n".join(lines), justify="center")
     scheme = banner_art.colours(palette)
     try:
-        left = banner_art.cells("beast", side, len(lines), scheme, cell_w, cell_h, frame)
-        right = banner_art.cells("city", side, len(lines), scheme, cell_w, cell_h)
+        left = banner_art.cells("beast", side, len(lines), scheme, cell_w, cell_h, frame,
+                                tier)
+        right = banner_art.cells("city", side, len(lines), scheme, cell_w, cell_h, 0, tier)
     except Exception:
         return Text("\n".join(lines), justify="center")
     gap = " " * banner_art.GAP
@@ -305,13 +313,16 @@ class DashboardPane(LookupPane):
         rows = len(lines)
         side = self._banner_side(banner)
         cell_w, cell_h = self._app_setting("cell_px", (10, 20))
+        tier = self._app_setting("glyph_tier", "sextant")
         palette = self.palette
         scheme = banner_art.colours(palette)
         self._retire_fire()
         self._logo = {"mode": "text", "lines": lines, "rows": rows, "side": side,
-                      "cell": (cell_w, cell_h), "palette": palette, "scheme": scheme}
+                      "cell": (cell_w, cell_h), "palette": palette, "scheme": scheme,
+                      "tier": tier}
         if not self.pixel_graphics:
-            banner.update(text_banner(lines, side, palette, cell_w, cell_h, self._fire_frame))
+            banner.update(text_banner(lines, side, palette, cell_w, cell_h, self._fire_frame,
+                                      tier))
             return
         from ..graphics import pixels
 
@@ -319,7 +330,8 @@ class DashboardPane(LookupPane):
             png = banner_art.banner_png(lines, _WIDTH, rows, side, cell_w, cell_h, scheme,
                                         [palette.primary, palette.accent, palette.success])
         except Exception:
-            banner.update(text_banner(lines, side, palette, cell_w, cell_h, self._fire_frame))
+            banner.update(text_banner(lines, side, palette, cell_w, cell_h, self._fire_frame,
+                                      tier))
             return
         cols = _WIDTH + (2 * (side + banner_art.GAP) if side else 0)
         canvas = self._canvases.get("logo")
@@ -337,19 +349,22 @@ class DashboardPane(LookupPane):
         lines, side, palette = logo["lines"], logo["side"], logo["palette"]
         cell_w, cell_h = logo["cell"]
         if logo["mode"] == "text":
-            return text_banner(lines, side, palette, cell_w, cell_h, frame)
-        # With Sixel the breath is laid over the banner image (_fire_tick),
-        # so the banner's cells are the whole image.
+            return text_banner(lines, side, palette, cell_w, cell_h, frame,
+                               logo.get("tier", "sextant"))
+        # Through the overlay (Sixel, iTerm2, kitty-direct) the breath is laid
+        # over the banner image (_fire_tick), so the banner's cells are the
+        # whole image.
         fire_id = self._fire_image(frame) if side and not self._sixel_logo() else 0
         return pixel_banner(logo["banner_id"], logo["cols"], logo["rows"], logo["window"], fire_id)
 
     def _sixel_logo(self) -> bool:
-        """True when the banner on screen is a Sixel image."""
+        """True when the banner on screen is drawn by the overlay (a Sixel,
+        iTerm2 or kitty-direct image), not with kitty's placeholders."""
         if self._logo.get("mode") != "pixels":
             return False
         from ..graphics import pixels
 
-        return pixels.protocol() == pixels.SIXEL
+        return pixels.overlaid()
 
     def _fire_image(self, frame: int) -> int:
         """The image of the breath in `frame`, uploaded the first time it is
@@ -402,7 +417,7 @@ class DashboardPane(LookupPane):
         banner.update(self._logo_frame(self._fire_frame), layout=False)
 
     def _sixel_fire(self, frame: int) -> None:
-        """Lay the breath's `frame` over the Sixel banner where it was last
+        """Lay the breath's `frame` over the banner image where it was last
         drawn; the overlay keeps it there when the banner is redrawn."""
         from ..graphics import sixel
 
@@ -607,9 +622,20 @@ class DashboardPane(LookupPane):
                 else "not reported")
         graphics = Text(mode.upper(), style=self.palette.accent)
         graphics.append(f"  ({setting})", style=self.palette.muted)
+        tier = self._app_setting("glyph_tier", info.glyphs)
+        if mode == "pixel":
+            protocol = self._app_setting("image_protocol", info.image_protocol())
+            graphics.append(f" · {SHORT_PROTOCOL.get(protocol, protocol)}",
+                            style=self.palette.muted)
+        else:
+            graphics.append(f" · {GLYPH_WORDS.get(tier, tier)}", style=self.palette.muted)
         good, muted = self.palette.success, self.palette.muted
         explain = self._app_setting("graphics_why", None)
         why = explain() if callable(explain) else info.graphics_reason()
+        if info.ambiguous_wide:
+            why = (f"{why} This terminal draws ambiguous-width characters (·, ─, …) "
+                   "two cells wide: set them to narrow in its preferences.")
+        colours = self._app_setting("colours_now", info.colours or "truecolor")
         window = info.name == "netzilla-window"
         found_by = ("built in" if window else
                     "asked it" if info.identified_by != "environment" else "environment")
@@ -617,7 +643,7 @@ class DashboardPane(LookupPane):
             ("Terminal", f"{info.where}  ({found_by})"),
             ("Graphs", graphics),
             ("Why", why),
-            ("Colour", ("24-bit" if info.truecolor else "256 colours") + f" · cell {cell}"),
+            ("Colour", f"{COLOUR_WORDS.get(colours, colours)} · cell {cell}"),
             ("Links · copy", Text.assemble(
                 ("clickable" if info.hyperlinks else "plain",
                  good if info.hyperlinks else muted),

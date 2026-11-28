@@ -1,10 +1,11 @@
-"""Which image protocol pixel graphs use in this run: kitty or Sixel.
+"""Which image protocol pixel graphs use in this run.
 
 Everything that draws a picture asks this module, never kitty.py or sixel.py
 directly, so a graph, the DASH banner and its breath work the same through
-either: an image is uploaded (show / Canvas.upload) and the text where it
-belongs is built from cells (placeholder_text / _rows / _span) — kitty's
-Unicode placeholders, or Sixel's marker cells that the overlay draws over.
+any of them: an image is uploaded (show / Canvas.upload) and the text where
+it belongs is built from cells (placeholder_text / _rows / _span) — kitty's
+Unicode placeholders, or the marker cells the overlay draws over (Sixel,
+iTerm2 inline images, kitty-protocol direct placements: graphics/sixel.py).
 """
 
 from __future__ import annotations
@@ -12,27 +13,42 @@ from __future__ import annotations
 from . import kitty, sixel
 
 KITTY = "kitty"
+ITERM2 = "iterm2"
+KITTY_DIRECT = "kitty-direct"
 SIXEL = "sixel"
+PROTOCOLS = (KITTY, ITERM2, KITTY_DIRECT, SIXEL)
 _protocol = KITTY
 
 
-def use(protocol: str) -> None:
+def use(protocol: str, layered: bool = False, registers: int = 0) -> None:
+    """Draw with `protocol` from now on; anything unknown means kitty. For
+    the overlay's protocols, `layered` when the terminal draws images beneath
+    the cells' backgrounds, `registers` its Sixel colour registers."""
     global _protocol
-    _protocol = SIXEL if protocol == SIXEL else KITTY
+    _protocol = protocol if protocol in PROTOCOLS else KITTY
+    if _protocol != KITTY:
+        sixel.set_mode(_protocol, layered=layered, registers=registers)
+    elif sixel.mode() != sixel.SIXEL_MODE or sixel.layered():
+        sixel.set_mode(sixel.SIXEL_MODE)
 
 
 def protocol() -> str:
     return _protocol
 
 
+def overlaid() -> bool:
+    """True when pictures are drawn by the overlay after each frame."""
+    return _protocol != KITTY
+
+
 def module():
-    return sixel if _protocol == SIXEL else kitty
+    return kitty if _protocol == KITTY else sixel
 
 
 def set_writer(writer, tmux: bool = False) -> None:
     """Point the protocol in use at the terminal; the other one is switched
     off, so nothing is ever drawn twice."""
-    if _protocol == SIXEL:
+    if _protocol != KITTY:
         sixel.set_writer(writer)
         if writer is not None:
             kitty.set_writer(None)
@@ -75,6 +91,6 @@ def placeholder_span(image_id: int, row: int, first: int, last: int):
     return module().placeholder_span(image_id, row, first, last)
 
 
-__all__ = ["KITTY", "SIXEL", "use", "protocol", "module", "set_writer", "active", "Canvas",
-           "show", "delete", "delete_all", "placeholder_text", "placeholder_rows",
-           "placeholder_span"]
+__all__ = ["KITTY", "ITERM2", "KITTY_DIRECT", "SIXEL", "PROTOCOLS", "use", "protocol",
+           "overlaid", "module", "set_writer", "active", "Canvas", "show", "delete",
+           "delete_all", "placeholder_text", "placeholder_rows", "placeholder_span"]

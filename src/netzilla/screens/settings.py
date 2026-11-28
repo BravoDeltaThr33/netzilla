@@ -20,7 +20,9 @@ an "Auth-Key", so it appears below under that name. The schema keeps a
 shared-secret field type so a future service that needs one drops straight in.
 
 DISPLAY holds the graphics mode — pixel graphs in terminals that can show
-them (kitty, Ghostty), text everywhere else — and desktop notifications.
+them, text everywhere else — how netzilla fits this terminal (the image
+protocol, the colours, the block characters: Auto finds the best each
+terminal has) and desktop notifications.
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ from rich.text import Text
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Button, Input, Label, Select, Static, Switch
 
-from ..config import CREDENTIAL_FIELDS, GRAPHICS_MODES
+from ..config import COLOUR_MODES, CREDENTIAL_FIELDS, GLYPH_MODES, GRAPHICS_MODES, IMAGE_MODES
 from .base import ActionRow, CollapsibleControls, control_head, fit_action_rows
 from ..render import short_path, table_panel
 from ..themes import DEFAULT_THEME, PALETTES
@@ -38,6 +40,19 @@ GRAPHICS_LABELS = {
     "auto": "Auto — pixels where the terminal can show them",
     "pixel": "Pixel — always draw graphs as images",
     "text": "Text — always draw graphs with characters",
+}
+# Three drop-downs side by side: short labels.
+IMAGE_LABELS = {"auto": "Images: auto", "kitty": "Images: kitty",
+                "iterm2": "Images: iTerm2", "kitty-direct": "Images: kitty direct",
+                "sixel": "Images: Sixel"}
+COLOUR_LABELS = {"auto": "Colours: auto", "truecolor": "Colours: 24-bit",
+                 "256": "Colours: 256", "16": "Colours: 16"}
+GLYPH_LABELS = {"auto": "Glyphs: auto", "sextant": "Glyphs: sextants",
+                "quadrant": "Glyphs: quadrants", "half": "Glyphs: half blocks"}
+DISPLAY_SELECTS = {
+    "images-select": ("images", IMAGE_MODES, IMAGE_LABELS),
+    "colours-select": ("colours", COLOUR_MODES, COLOUR_LABELS),
+    "glyphs-select": ("glyphs", GLYPH_MODES, GLYPH_LABELS),
 }
 
 
@@ -62,11 +77,10 @@ class SettingsPane(CollapsibleControls, Vertical):
         scroll = VerticalScroll(classes="settings-scroll")
         with scroll:
             yield control_head(
-                "Keys arrive pre-filled from the defaults bundled with netzilla. Type "
-                "a new value and SAVE to override one; clear a box and SAVE to fall "
-                "back to its default. Overrides are kept (0600) in "
+                "netzilla ships with no keys: type yours and SAVE to use them; clear a "
+                "box and SAVE to remove one. They are kept (0600) in "
                 f"{_short_path(config.path)}; NETZILLA_<KEY> environment variables "
-                "win over both."
+                "win over them."
             )
 
             # The buttons first, so SAVE and TEST KEYS are always on screen.
@@ -118,14 +132,14 @@ class SettingsPane(CollapsibleControls, Vertical):
                             id="theme-select",
                         )
                         yield Static(
-                            "Seventeen dark palettes. T cycles them anywhere (Ctrl+T "
-                            "while typing in a box); Ctrl+P and 'theme' lists them.",
+                            "17 palettes. T cycles them (Ctrl+T in a box); Ctrl+P "
+                            "'theme' lists them.",
                             classes="cred-note",
                         )
 
                     # -------------------------------------------- display
                     display = Vertical(classes="settings-group collapsible")
-                    display.border_title = "DISPLAY — GRAPHS AND NOTIFICATIONS"
+                    display.border_title = "DISPLAY — GRAPHS, IMAGES, COLOURS, GLYPHS"
                     with display:
                         yield Select(
                             [(GRAPHICS_LABELS[m], m) for m in GRAPHICS_MODES],
@@ -134,12 +148,21 @@ class SettingsPane(CollapsibleControls, Vertical):
                             allow_blank=False,
                             id="graphics-select",
                         )
+                        with Horizontal(classes="display-selects"):
+                            for select_id, (key, modes, labels) in DISPLAY_SELECTS.items():
+                                value = getattr(config, key, "auto")
+                                yield Select(
+                                    [(labels[m], m) for m in modes],
+                                    value=value if value in modes else "auto",
+                                    allow_blank=False,
+                                    id=select_id,
+                                )
                         yield Static("", id="graphics-note", classes="cred-note")
                         with Horizontal(classes="switch-row"):
                             yield Switch(value=config.notify, id="sw-notify")
                             yield Static(
-                                "Desktop notification when a long run ends while the "
-                                "terminal is in the background",
+                                "Desktop notification when a long run ends in the "
+                                "background",
                                 classes="switch-note",
                             )
 
@@ -221,6 +244,11 @@ class SettingsPane(CollapsibleControls, Vertical):
 
     def refresh_theme(self) -> None:
         self._refresh_states()
+        self.refresh_graphics()
+
+    def refresh_graphics(self) -> None:
+        """The terminal note and KEYS AND STORAGE again: graphics, colours,
+        glyphs or the theme changed somewhere else (the command palette, T)."""
         self._graphics_note()
         self._status_panel()
 
@@ -270,6 +298,14 @@ class SettingsPane(CollapsibleControls, Vertical):
                 self.app.set_graphics(value)  # type: ignore[attr-defined]
             self._graphics_note()
             return
+        if event.select.id in DISPLAY_SELECTS:
+            event.stop()
+            key, modes, _labels = DISPLAY_SELECTS[event.select.id]
+            value = str(event.value)
+            if value in modes and value != getattr(self.app.config_obj, key, "auto"):
+                getattr(self.app, f"set_{key}")(value)
+            self._graphics_note()
+            return
         if event.select.id != "theme-select":
             return
         event.stop()
@@ -287,19 +323,30 @@ class SettingsPane(CollapsibleControls, Vertical):
             return
         if info is None:
             return
+        from ..termcaps import COLOUR_NAMES, GLYPH_NAMES, PROTOCOL_NAMES
+
         palette = app.palette  # type: ignore[attr-defined]
         mode = getattr(app, "graphics_mode", "text")
         setting = getattr(app, "graphics_setting", "auto")
+        images = getattr(app, "images_setting", "auto")
+        protocol = getattr(app, "image_protocol", "kitty")
         text = Text()
         text.append(f"Terminal: {info.where} · ", style=palette.muted)
-        text.append(f"graphs drawn as {mode.upper()}", style=palette.accent)
+        drawn = f"graphs drawn as {mode.upper()}"
+        if mode == "pixel":
+            drawn += f" with {PROTOCOL_NAMES.get(protocol, protocol)}"
+        text.append(drawn, style=palette.accent)
+        colours = COLOUR_NAMES.get(getattr(app, "colours_now", ""), "")
+        glyphs = GLYPH_NAMES.get(getattr(app, "glyph_tier", ""), "")
+        if colours and glyphs:
+            text.append(f" · {colours} · {glyphs}", style=palette.accent)
         text.append(" — ", style=palette.muted)
         why = app.graphics_why() if hasattr(app, "graphics_why") else info.graphics_reason()
-        if setting == "pixel" and mode == "pixel" and not info.pixel_capable():
-            if getattr(info, "sixel", False):
-                text.append("forced on — drawn as Sixel images, which this terminal "
-                            "says it can show. If graphs show as blank boxes, choose "
-                            "Auto.", style=palette.muted)
+        if setting == "pixel" and mode == "pixel" and not info.pixel_capable(images):
+            if protocol in info.image_options():
+                text.append(f"forced on — drawn as {PROTOCOL_NAMES.get(protocol, protocol)},"
+                            " which this terminal says it can show. If graphs show as "
+                            "blank boxes, choose Auto.", style=palette.muted)
             else:
                 text.append("forced on — if graphs show as blank boxes, this terminal "
                             "can't draw them: choose Auto.", style=palette.warning)
@@ -307,6 +354,9 @@ class SettingsPane(CollapsibleControls, Vertical):
             text.append(why, style=palette.warning)
         else:
             text.append(why, style=palette.muted)
+        if info.glyphs_how and getattr(app, "glyphs_setting", "auto") == "auto" \
+                and info.glyphs != "sextant":
+            text.append(f" {glyphs.capitalize()}: {info.glyphs_how}.", style=palette.muted)
         note.update(text)
 
     def on_button_pressed(self, event: Button.Pressed) -> None:

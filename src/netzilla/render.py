@@ -7,6 +7,7 @@ Textual content-markup dialect is installed.
 
 from __future__ import annotations
 
+import re
 from typing import Iterable, Sequence
 
 from rich.box import SQUARE
@@ -363,3 +364,180 @@ def human_int(value) -> str:
 def truncate(value, limit: int = 96) -> str:
     text = "" if value is None else str(value)
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+# ------------------------------------------------------------ fitting the terminal
+# Where the terminal can't draw every block character cleanly (termcaps
+# decides: sextants, quadrants or half blocks), these line filters swap the
+# ones it can't draw for the nearest it can, cell for cell, as the frame is
+# written — so every screen, chart and banner keeps its layout.
+_QUADRANTS = {  # (top-left, top-right, bottom-left, bottom-right) -> character
+    (0, 0, 0, 0): " ", (1, 0, 0, 0): "▘", (0, 1, 0, 0): "▝", (0, 0, 1, 0): "▖",
+    (0, 0, 0, 1): "▗", (1, 1, 0, 0): "▀", (0, 0, 1, 1): "▄", (1, 0, 1, 0): "▌",
+    (0, 1, 0, 1): "▐", (1, 0, 0, 1): "▚", (0, 1, 1, 0): "▞", (1, 1, 1, 0): "▛",
+    (1, 1, 0, 1): "▜", (1, 0, 1, 1): "▙", (0, 1, 1, 1): "▟", (1, 1, 1, 1): "█",
+}
+
+
+def quadrant_for(bits: int) -> str:
+    """The quadrant character nearest a sextant pattern (bit 0 top-left …
+    bit 5 bottom-right): the middle row goes to whichever half of its column
+    is otherwise empty, or to both."""
+    b = [(bits >> k) & 1 for k in range(6)]
+    tl = b[0] or (b[2] and not b[4])
+    bl = b[4] or (b[2] and not b[0])
+    tr = b[1] or (b[3] and not b[5])
+    br = b[5] or (b[3] and not b[1])
+    return _QUADRANTS[(int(bool(tl)), int(bool(tr)), int(bool(bl)), int(bool(br)))]
+
+
+def _sextant_table() -> dict[int, str]:
+    from .graphics.banner import sextant
+
+    table = {}
+    for bits in range(1, 63):
+        char = sextant(bits)
+        if len(char) == 1 and 0x1FB00 <= ord(char) <= 0x1FB3B:
+            table[ord(char)] = quadrant_for(bits)
+    return table
+
+
+# The Linux console's fonts hold the old PC character set: half blocks,
+# light and double lines, a few symbols.
+_HALF = {
+    "▘": "▀", "▝": "▀", "▖": "▄", "▗": "▄", "▚": "▒", "▞": "▒", "▛": "█", "▜": "█",
+    "▙": "█", "▟": "█", "▁": " ", "▂": "▄", "▃": "▄", "▅": "▄", "▆": "█", "▇": "█",
+    "▏": " ", "▎": "▌", "▍": "▌", "▋": "▌", "▊": "█", "▉": "█", "▕": " ", "▔": " ",
+    "╭": "┌", "╮": "┐", "╯": "┘", "╰": "└", "━": "─", "┃": "│", "┏": "┌", "┓": "┐",
+    "┗": "└", "┛": "┘", "┣": "├", "┫": "┤", "┳": "┬", "┻": "┴", "╋": "┼", "╸": "─",
+    "╺": "─", "╹": "│", "╻": "│", "╴": "─", "╶": "─", "╵": "│", "╷": "│", "╌": "─",
+    "╍": "─", "┄": "─", "┅": "─", "┈": "─", "┉": "─", "╎": "│", "╏": "│", "┆": "│",
+    "┇": "│", "┊": "│", "┋": "│", "✔": "√", "✓": "√", "✘": "x", "✗": "x", "⚠": "!",
+    "●": "•", "◉": "•", "○": "o", "◯": "o", "⭘": "o", "▸": "►", "▶": "►", "▹": "►",
+    "◂": "◄", "◀": "◄", "▾": "▼", "▴": "▲", "▪": "■", "…": ".", "—": "-", "–": "-",
+    "×": "x", "★": "*", "☆": "*", "☞": "►", "✚": "+", "⏵": "►", "⏴": "◄",
+}
+
+
+def _braille_table() -> dict[int, str]:
+    """Braille dots (2 x 4 to a cell) as half blocks: the top half is lit
+    by any of the top four dots, the bottom half by any of the bottom four."""
+    table = {}
+    for bits in range(256):
+        top = bits & 0x1B            # dots 1, 2, 4, 5
+        bottom = bits & 0xE4         # dots 3, 6, 7, 8
+        table[0x2800 + bits] = "█" if top and bottom else "▀" if top else "▄" if bottom else " "
+    return table
+
+
+def glyph_table(tier: str, braille: bool = True) -> dict[int, str]:
+    """str.translate table for a glyph tier: 'sextant' (nothing to do),
+    'quadrant' or 'half'; without braille, braille dots become half blocks."""
+    table: dict[int, str] = {}
+    if tier in ("quadrant", "half"):
+        table.update(_sextant_table())
+    if tier == "half":
+        half = {ord(k): v for k, v in _HALF.items()}
+        table = {code: half.get(ord(char), char) if len(char) == 1 else char
+                 for code, char in table.items()}
+        table.update(half)
+    if not braille or tier == "half":
+        braille_table = _braille_table()
+        braille_table.pop(0x2800)            # blank: marker cells, kept as they are
+        table.update(braille_table)
+    return table
+
+
+try:
+    from textual.filter import LineFilter as _LineFilter
+except Exception:  # pragma: no cover - Textual is a dependency
+    _LineFilter = object
+
+
+class GlyphFilter(_LineFilter):
+    """Swaps block characters this terminal can't draw for ones it can."""
+
+    _made: dict = {}
+
+    def __init__(self, table: dict[int, str]) -> None:
+        super().__init__(enabled=True)
+        self.table = table
+
+    @classmethod
+    def for_tier(cls, tier: str, braille: bool = True):
+        """The filter for a tier — None when there is nothing to swap."""
+        key = (tier, bool(braille))
+        if key not in cls._made:
+            table = glyph_table(tier, braille)
+            cls._made[key] = cls(table) if table else None
+        return cls._made[key]
+
+    def apply(self, segments, background):
+        from rich.segment import Segment
+
+        table = self.table
+        out = []
+        for segment in segments:
+            text = segment.text
+            if text and not text.isascii() and not segment.control:
+                swapped = text.translate(table)
+                if swapped != text:
+                    segment = Segment(swapped, segment.style, segment.control)
+            out.append(segment)
+        return out
+
+
+class KeepMarkers(_LineFilter):
+    """Textual's ANSIToTruecolor filter, except for the overlay's marker
+    cells: where pictures lie beneath the text they keep the terminal's own
+    default background, the only kind of cell such a picture shows through."""
+
+    def __init__(self, inner) -> None:
+        super().__init__(enabled=True)
+        self.inner = inner
+
+    def apply(self, segments, background):
+        from .graphics.sixel import is_marker
+
+        changed = self.inner.apply(segments, background)
+        return [old if is_marker(old) else new for old, new in zip(segments, changed)]
+
+
+# ------------------------------------------------------------------ SGR
+_SGR = re.compile(r"\x1b\[([0-9;]*)m")
+
+
+def _sgr_groups(params: list[str]) -> list[list[str]]:
+    """SGR parameters in whole attributes: 38;2;r;g;b and 38;5;n stay
+    together (and 48, 58)."""
+    groups, i = [], 0
+    while i < len(params):
+        size = 1
+        if params[i] in ("38", "48", "58") and i + 1 < len(params):
+            size = 5 if params[i + 1] == "2" else 3 if params[i + 1] == "5" else 1
+        groups.append(params[i:i + size])
+        i += size
+    return groups
+
+
+def split_sgr(text: str, limit: int = 10) -> str:
+    """`text` with every SGR sequence of more than `limit` parameters cut
+    into several, whole attributes in each. mlterm reads ten at most and
+    drops the colours of a longer one — Textual's bold with a 24-bit
+    foreground and background is eleven."""
+
+    def cut(match) -> str:
+        params = match.group(1).split(";")
+        if len(params) <= limit:
+            return match.group(0)
+        out, run = [], []
+        for group in _sgr_groups(params):
+            if run and len(run) + len(group) > limit:
+                out.append(run)
+                run = []
+            run = run + group
+        if run:
+            out.append(run)
+        return "".join(f"\x1b[{';'.join(part)}m" for part in out)
+
+    return _SGR.sub(cut, text) if "\x1b[" in text else text

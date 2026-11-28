@@ -11,7 +11,7 @@ from textual.screen import Screen
 from textual.widgets import Footer, Header, TabbedContent, TabPane
 
 from . import __version__, termcaps
-from .config import GRAPHICS_MODES, Config
+from .config import COLOUR_MODES, GLYPH_MODES, GRAPHICS_MODES, IMAGE_MODES, Config
 from .services import Services
 from .themes import DEFAULT_THEME, PALETTES, THEME_NAMES, build_textual_themes, get_palette
 
@@ -116,9 +116,27 @@ class NetzillaApp(App):
         offline: bool = False,
         start_tab: str | None = None,
         graphics: str | None = None,
+        images: str | None = None,
+        colours: str | None = None,
+        glyphs: str | None = None,
     ) -> None:
-        super().__init__()
-        self.config_obj = Config.load(config_path)
+        config = Config.load(config_path)
+        terminal = termcaps.current()
+        # --images, --colours, --glyphs (like --graphics) win for this run
+        # without being saved.
+        self._overrides = {
+            key: value for key, value, allowed in (
+                ("images", _option(images), IMAGE_MODES),
+                ("colours", _option(colours), COLOUR_MODES),
+                ("glyphs", _option(glyphs), GLYPH_MODES))
+            if value in allowed
+        }
+        # Textual picks its colours when the app is made: tell it what this
+        # terminal really has (or what was chosen) first.
+        system = terminal.colour_system(self._overrides.get("colours", config.colours))
+        with _colour_system(system):
+            super().__init__()
+        self.config_obj = config
         if theme_name:
             self.config_obj.theme = theme_name.strip().lower()
         # Normalise before anything reads it (a hand-edited config may hold junk).
@@ -131,9 +149,13 @@ class NetzillaApp(App):
         self.services = Services(self.config_obj, offline=offline)
         self._palette = get_palette(self.config_obj.theme)
         self._start_tab = resolve_tab(start_tab) or "dashboard"
-        self.terminal = termcaps.current()
+        self.terminal = terminal
         self._pixels_ready = False
         self._cell_px: tuple[int, int] | None = None
+        self._keep_markers = False          # layered images: markers keep the default bg
+        self._kept_filters: dict = {}
+        self._glyph_filter = None
+        self._glyph_filter_for = None
 
     @property
     def palette(self):
@@ -159,8 +181,11 @@ class NetzillaApp(App):
                 self.register_theme(theme)
             except Exception:
                 pass
-        self.apply_theme(self.config_obj.theme, persist=False)
+        # Graphics first: the tab that opens first is already built, and
+        # apply_theme redraws it — SETTINGS opened with --tab settings said
+        # "graphs drawn as TEXT" in kitty when they were pixels.
         self._start_graphics()
+        self.apply_theme(self.config_obj.theme, persist=False)
         if self.services.offline:
             self.notify(
                 "Offline mode: network tabs are disabled, local tools still work.",
@@ -202,11 +227,23 @@ class NetzillaApp(App):
         return self._graphics_override or self.config_obj.graphics
 
     @property
+    def images_setting(self) -> str:
+        return self._overrides.get("images") or self.config_obj.images
+
+    @property
+    def colours_setting(self) -> str:
+        return self._overrides.get("colours") or self.config_obj.colours
+
+    @property
+    def glyphs_setting(self) -> str:
+        return self._overrides.get("glyphs") or self.config_obj.glyphs
+
+    @property
     def graphics_mode(self) -> str:
         """'pixel' when graphs are drawn as images right now, else 'text'."""
         if not self._pixels_ready:
             return "text"
-        return self.terminal.graphics_mode(self.graphics_setting)
+        return self.terminal.graphics_mode(self.graphics_setting, self.images_setting)
 
     @property
     def cell_px(self) -> tuple[int, int]:
@@ -214,8 +251,19 @@ class NetzillaApp(App):
 
     @property
     def image_protocol(self) -> str:
-        """'kitty' or 'sixel' — how pixel graphs reach this terminal."""
-        return self.terminal.image_protocol()
+        """'kitty', 'iterm2', 'kitty-direct' or 'sixel' — how pixel graphs
+        reach this terminal."""
+        return self.terminal.image_protocol(self.images_setting)
+
+    @property
+    def glyph_tier(self) -> str:
+        """'sextant', 'quadrant' or 'half': the block characters text art
+        and text graphs are drawn with here."""
+        return self.terminal.glyph_tier(self.glyphs_setting)
+
+    @property
+    def braille(self) -> bool:
+        return self.terminal.braille and self.glyph_tier != "half"
 
     @property
     def in_window(self) -> bool:
@@ -247,7 +295,7 @@ class NetzillaApp(App):
             return "NO_COLOR is set, and pixel graphs need colour."
         # The image id travels in each placeholder's 24-bit colour, so
         # Textual must be writing truecolour or every id comes out wrong.
-        # (Sixel images carry their own colours.)
+        # (Every other protocol carries the picture's own colours.)
         if (getattr(self, "image_protocol", "kitty") == "kitty"
                 and getattr(self.console, "color_system", "truecolor") != "truecolor"):
             return ("Textual is drawing in 256 colours here — set COLORTERM=truecolor "
@@ -258,14 +306,21 @@ class NetzillaApp(App):
         """Point the image writer at the terminal when pixels are wanted."""
         from .graphics import pixels, sixel
 
-        wanted = self.terminal.graphics_mode(self.graphics_setting) == "pixel"
+        wanted = self.terminal.graphics_mode(self.graphics_setting,
+                                             self.images_setting) == "pixel"
         usable = wanted and not self._pixel_blocker()
         if usable:
             driver = self._driver
-            pixels.use(self.image_protocol)
+            protocol = self.image_protocol
+            if self._pixels_ready and pixels.protocol() != protocol:
+                # A different protocol from now on: the old one's pictures go.
+                pixels.delete_all()
+            layered = self.terminal.layered(protocol)
+            pixels.use(protocol, layered=layered, registers=self.terminal.sixel_colours)
             pixels.set_writer(driver.write, tmux=self.terminal.passthrough)
             self._cell_px = self._measure_cells()
             sixel.OVERLAY.reset()
+            self._keep_markers = layered and protocol != pixels.KITTY
         elif not self._pixels_ready:
             pixels.set_writer(None)
         # Leaving pixel mode keeps the writer: images already on screen stay
@@ -273,36 +328,75 @@ class NetzillaApp(App):
         # at exit — rather than left in the terminal's memory.
         self._pixels_ready = usable
 
+    def get_line_filters(self):
+        """Textual's filters, with two of netzilla's: where pictures lie
+        beneath the text, marker cells keep the terminal's default
+        background (Textual would make it the theme's colour); and where the
+        terminal can't draw every block character, the ones it can stand in."""
+        filters = list(super().get_line_filters())
+        if self._keep_markers:
+            filters = [self._kept(f) for f in filters]
+        glyphs = self._glyphs_filter()
+        if glyphs is not None:
+            filters.append(glyphs)
+        return filters
+
+    def _kept(self, line_filter):
+        from textual.filter import ANSIToTruecolor
+
+        if not isinstance(line_filter, ANSIToTruecolor):
+            return line_filter
+        kept = self._kept_filters.get(id(line_filter))
+        if kept is None or kept.inner is not line_filter:
+            from .render import KeepMarkers
+
+            kept = self._kept_filters[id(line_filter)] = KeepMarkers(line_filter)
+        return kept
+
+    def _glyphs_filter(self):
+        key = (self.glyph_tier, self.braille)
+        if key != self._glyph_filter_for:
+            from .render import GlyphFilter
+
+            self._glyph_filter_for = key
+            self._glyph_filter = GlyphFilter.for_tier(*key)
+        return self._glyph_filter
+
     def _display(self, screen, renderable, *args, **kwargs):
         """Every frame Textual writes. With Sixel graphs, the images under
         any cells this frame overwrites are drawn again straight after it,
         in the same write (graphics/sixel.py)."""
-        if self._pixels_ready and renderable is not None:
-            from .graphics import pixels
+        if renderable is not None:
+            overlaid = False
+            if self._pixels_ready:
+                from .graphics import pixels
 
-            if pixels.protocol() == pixels.SIXEL:
-                renderable = _with_sixels(screen, renderable)
+                overlaid = pixels.overlaid()
+            limit = self.terminal.sgr_limit
+            if overlaid or limit:
+                renderable = _with_sixels(screen, renderable, overlaid, limit)
         return super()._display(screen, renderable, *args, **kwargs)
 
     def graphics_why(self) -> str:
         """One sentence for DASH and SETTINGS: why graphs are drawn the way
         they are right now."""
-        setting = self.graphics_setting
+        setting, images = self.graphics_setting, self.images_setting
         if setting == "text":
             return "Set to Text on SETTINGS."
         if self._pixels_ready:
-            if setting == "pixel" and not self.terminal.pixel_capable():
-                if self.image_protocol == "sixel":
-                    return (f"Pixel is chosen on SETTINGS: graphs are drawn as Sixel "
-                            f"images, which {self.terminal.label} says it can show.")
+            if setting == "pixel" and not self.terminal.pixel_capable(images):
+                if self.image_protocol in self.terminal.image_options():
+                    what = termcaps.PROTOCOL_NAMES[self.image_protocol]
+                    return (f"Pixel is chosen on SETTINGS: graphs are drawn as {what}, "
+                            f"which {self.terminal.label} says it can show.")
                 return ("Pixel is chosen on SETTINGS — if graphs show as blank boxes, "
                         "this terminal can't draw them: choose Auto.")
-            return self.terminal.graphics_reason()
-        if self.terminal.graphics_mode(setting) == "pixel":
+            return self.terminal.graphics_reason(images)
+        if self.terminal.graphics_mode(setting, images) == "pixel":
             blocker = self._pixel_blocker()
             if blocker:
                 return blocker + " Text graphs."
-        return self.terminal.graphics_reason()
+        return self.terminal.graphics_reason(images)
 
     def set_graphics(self, setting: str, persist: bool = True) -> str:
         """Switch auto / pixel / text now (SETTINGS, the command palette).
@@ -319,6 +413,88 @@ class NetzillaApp(App):
         self._refresh_static_graphics()
         return self.graphics_mode
 
+    def set_images(self, setting: str, persist: bool = True) -> str:
+        """Switch the image protocol (SETTINGS, the command palette); returns
+        the protocol now in use."""
+        setting = setting if setting in IMAGE_MODES else "auto"
+        self._overrides.pop("images", None)
+        self.config_obj.images = setting
+        self._save(persist)
+        self._start_graphics()
+        self._refresh_static_graphics()
+        return self.image_protocol
+
+    def set_glyphs(self, setting: str, persist: bool = True) -> str:
+        """Switch the block characters text art and text graphs use."""
+        setting = setting if setting in GLYPH_MODES else "auto"
+        self._overrides.pop("glyphs", None)
+        self.config_obj.glyphs = setting
+        self._save(persist)
+        self._glyph_filter_for = None
+        self._repaint_everything()
+        return self.glyph_tier
+
+    def set_colours(self, setting: str, persist: bool = True) -> str:
+        """Switch the colours Textual draws in: right away, every widget
+        repainted as for a theme change."""
+        setting = setting if setting in COLOUR_MODES else "auto"
+        self._overrides.pop("colours", None)
+        self.config_obj.colours = setting
+        self._save(persist)
+        system = self.terminal.colour_system(setting) or self._auto_colour_system()
+        try:
+            from rich.console import ColorSystem
+
+            self.console._color_system = {
+                "truecolor": ColorSystem.TRUECOLOR, "256": ColorSystem.EIGHT_BIT,
+                "standard": ColorSystem.STANDARD}.get(system, self.console._color_system)
+        except Exception:
+            pass
+        self._repaint_everything()
+        return self.colours_now
+
+    def _repaint_everything(self) -> None:
+        """Every widget drawn again from scratch (no cached lines), as after a
+        change of colours or block characters."""
+        for screen in self.screen_stack:
+            for widget in [screen, *screen.walk_children()]:
+                cache = getattr(widget, "_styles_cache", None)
+                if cache is not None:
+                    try:
+                        cache.clear()
+                    except Exception:
+                        pass
+                try:
+                    widget.refresh()
+                except Exception:
+                    pass
+        for pane in self.query(".results"):
+            pane.refresh(layout=True)
+        self._refresh_static_graphics()
+
+    def _auto_colour_system(self) -> str:
+        """What Textual would pick by itself from the environment."""
+        try:
+            from rich.console import Console
+
+            probe = Console(force_terminal=True, _environ=dict(__import__("os").environ))
+            return probe.color_system or "standard"
+        except Exception:
+            return "truecolor"
+
+    @property
+    def colours_now(self) -> str:
+        """'truecolor', '256' or '16': what Textual is drawing in."""
+        system = getattr(self.console, "color_system", None) or "truecolor"
+        return {"256": "256", "standard": "16", "windows": "16"}.get(system, "truecolor")
+
+    def _save(self, persist: bool) -> None:
+        if persist:
+            try:
+                self.config_obj.save()
+            except OSError:
+                pass
+
     def _refresh_static_graphics(self) -> None:
         for pane in self.query("LookupPane"):
             refresh = getattr(pane, "refresh_theme", None)
@@ -327,6 +503,12 @@ class NetzillaApp(App):
                     refresh()
                 except Exception:
                     pass
+        # SETTINGS says how graphs are drawn: told whenever that changes.
+        for pane in self.query(SettingsPane):
+            try:
+                pane.refresh_graphics()
+            except Exception:
+                pass
 
     def on_resize(self, event) -> None:
         if self.in_window:
@@ -373,9 +555,16 @@ class NetzillaApp(App):
     async def action_show_tab(self, tab_id: str) -> None:
         tab_id = resolve_tab(tab_id) or tab_id
         try:
-            self.query_one("#tabs", TabbedContent).active = tab_id
+            tabs = self.query_one("#tabs", TabbedContent)
         except Exception:
             return
+        if tab_id != tabs.active and self.screen.focused is not None:
+            # Textual hands the focus of a widget that is hidden to a sibling
+            # of it, and a sibling in the tab being left (the next button of
+            # its row) took that tab straight back: F1 on INT moved to IFTOP
+            # SNAPSHOT instead of opening DASH. Let go of it first.
+            self.screen.set_focus(None)
+        tabs.active = tab_id
         await self.ensure_tab(tab_id)
 
     def _active_pane(self):
@@ -437,12 +626,30 @@ class NetzillaApp(App):
             )
         for mode, help_text in (
             ("auto", "Pixel graphs when the terminal can show them, text otherwise"),
-            ("pixel", "Always draw graphs as images (kitty graphics protocol or Sixel)"),
+            ("pixel", "Always draw graphs as images (kitty, iTerm2 or Sixel images)"),
             ("text", "Always draw graphs with text characters"),
         ):
             yield SystemCommand(
                 f"Graphics: {mode}", help_text,
                 lambda mode=mode: self._palette_graphics(mode), discover=False,
+            )
+        for mode in IMAGE_MODES:
+            yield SystemCommand(
+                f"Images: {mode}", "How pixel graphs reach the terminal: "
+                + (termcaps.PROTOCOL_NAMES.get(mode) or "the best this terminal has"),
+                lambda mode=mode: self._palette_setting("images", mode), discover=False,
+            )
+        for mode in COLOUR_MODES:
+            yield SystemCommand(
+                f"Colours: {mode}", "The colours netzilla draws in: "
+                + (termcaps.COLOUR_NAMES.get(mode) or "what this terminal has"),
+                lambda mode=mode: self._palette_setting("colours", mode), discover=False,
+            )
+        for mode in GLYPH_MODES:
+            yield SystemCommand(
+                f"Glyphs: {mode}", "Block characters for text art and graphs: "
+                + (termcaps.GLYPH_NAMES.get(mode) or "what this terminal draws cleanly"),
+                lambda mode=mode: self._palette_setting("glyphs", mode), discover=False,
             )
         yield SystemCommand("Copy output", "Copy the active tab's results (F4)",
                             self.action_copy_output)
@@ -478,10 +685,52 @@ class NetzillaApp(App):
         self.notify(f"Graphics: {mode} — graphs are drawn as {now}.",
                     title="Graphics", timeout=3)
 
+    def _palette_setting(self, which: str, mode: str) -> None:
+        if which == "images":
+            now = termcaps.PROTOCOL_NAMES.get(self.set_images(mode), "")
+            if self.graphics_mode != "pixel":
+                now += " (graphs are text: Graphics is not Pixel here)"
+        elif which == "colours":
+            now = termcaps.COLOUR_NAMES.get(self.set_colours(mode), "")
+        else:
+            now = termcaps.GLYPH_NAMES.get(self.set_glyphs(mode), "")
+        self.notify(f"{which.capitalize()}: {mode} — {now}.", title="Display", timeout=3)
 
-def _with_sixels(screen, update):
-    """`update` (a Textual compositor update) with the Sixel overlay's
-    redraws appended to what it writes; anything else passes unchanged."""
+
+def _option(value: str | None) -> str | None:
+    value = (value or "").strip().lower()
+    if value in ("24-bit", "24bit", "rgb", "true"):
+        return "truecolor"
+    return value or None
+
+
+class _colour_system:
+    """Textual's colour system set (for a moment) to `system`: None leaves
+    it as Textual would choose."""
+
+    def __init__(self, system: str | None) -> None:
+        self.system = system
+
+    def __enter__(self):
+        if self.system:
+            from textual import constants
+
+            self.saved = constants.COLOR_SYSTEM
+            constants.COLOR_SYSTEM = self.system
+        return self
+
+    def __exit__(self, *exc) -> None:
+        if self.system:
+            from textual import constants
+
+            constants.COLOR_SYSTEM = self.saved
+
+
+def _with_sixels(screen, update, overlaid: bool = True, sgr_limit: int = 0):
+    """`update` (a Textual compositor update) with the image overlay's
+    redraws appended to what it writes, and its colour sequences cut to
+    `sgr_limit` parameters each where the terminal reads no more (mlterm);
+    anything else passes unchanged."""
     try:
         from textual._compositor import CompositorUpdate
     except Exception:
@@ -492,6 +741,12 @@ def _with_sixels(screen, update):
     class WithSixels(CompositorUpdate):
         def render_segments(self, console) -> str:
             text = update.render_segments(console)
+            if sgr_limit:
+                from .render import split_sgr
+
+                text = split_sgr(text, sgr_limit)
+            if not overlaid:
+                return text
             try:
                 from .graphics import sixel
 
