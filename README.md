@@ -9,7 +9,7 @@ Twenty-one tabs, seventeen dark colour themes, **free and open data sources
 only**, and zero setup to start using most of it. Runs on **Linux, macOS and
 Windows**, in a terminal or in a window of its own (`netzilla.exe` on
 Windows), with pixel graphs wherever the terminal can draw them and clean
-text everywhere else. **Version 4.9.0.**
+text everywhere else. **Version 4.9.1.**
 
 ![LIVE AIR in kitty — every Wi-Fi network graphed live](docs/showcase/live-air.gif)
 
@@ -18,8 +18,13 @@ troubleshooting tip, and what changed in each release.
 
 ## What's new in 4.9
 
-The best picture each terminal can draw. kitty and Ghostty set the standard,
-and netzilla now gets as close to it as every other terminal allows: at
+**4.9.1** asks for versions with no known security holes: Pillow 13.0+ on
+Python 3.11 and later (12.3, the newest it can run, on Python 3.10),
+setuptools 84.1+ to build and pytest 9.0.3+ for the tests. Upgrade with
+`pipx install --force .` to bring in the newer Pillow.
+
+**4.9.0:** The best picture each terminal can draw. kitty and Ghostty set
+the standard, and netzilla now gets as close to it as every other terminal allows: at
 start-up it asks the terminal which images it draws, its colours, its cell
 size and whether it draws sextants itself, and takes the best of each.
 `netzilla --terminal` and DASH's TERMINAL panel say what it chose.
@@ -121,7 +126,7 @@ Then, on any of them:
 
 ```bash
 cd ~/Downloads
-tar -xzf netzilla-4.9.0.tar.gz   # or: git clone https://github.com/BravoDeltaThr33/netzilla
+tar -xzf netzilla-4.9.1.tar.gz   # or: git clone https://github.com/BravoDeltaThr33/netzilla
 cd netzilla
 pipx install .                   # upgrading: pipx install --force . (settings are kept)
 netzilla                         # opens on DASH
@@ -343,7 +348,7 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-1073 tests, all offline: recorded or mocked responses, a fake terminal, macOS
+1087 tests, all offline: recorded or mocked responses, a fake terminal, macOS
 and Windows faked with their tools' recorded output and the Windows API
 structures built byte by byte, and fake DNS servers, sockets and Windows
 console. They press every button on every tab and every documented key, in

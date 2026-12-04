@@ -1,5 +1,5 @@
 ===============================================================================
- netzilla 4.9.0
+ netzilla 4.9.1
  A retro terminal toolkit for network administrators
  Runs on Linux, macOS and Windows, in a terminal or a window of its own
  Free and open data sources only · pixel graphs in kitty, Ghostty,
@@ -31,6 +31,21 @@ openssl, ping, traceroute, mtr) that no API should be replacing.
 -------------------------------------------------------------------------------
  1. WHAT'S NEW
 -------------------------------------------------------------------------------
+
+ 4.9.1 — safer minimum versions.
+
+   netzilla now asks for versions of what it is built on that have no
+   known security holes. Pillow, which draws the pixel graphs, must be
+   13.0 or newer on Python 3.11 and later: older Pillow had dozens of
+   published flaws in how it reads pictures and fonts (one let crafted
+   input run code). Pillow 13 needs Python 3.11, so on Python 3.10 netzilla
+   asks for Pillow 12.3, the newest that runs there; move to Python 3.11
+   or newer for every fix. Building netzilla needs setuptools 84.1 or
+   newer, and the tests pytest 9.0.3 or newer. Upgrading with
+   pipx install --force . brings the newer Pillow in. Nothing else
+   changed.
+     1087 tests (14 new).
+
 
  4.9.0 — the best picture each terminal can draw.
 
@@ -1474,7 +1489,7 @@ a terminal (Ctrl+Alt+T opens one on both).
      python3 --version
 
  You need 3.10 or newer. Mint 21.x ships 3.10, Mint 22.x ships 3.12. Both are
- fine. If it prints something older:
+ fine; 3.11 or newer gets the Pillow with every security fix (section 1, 4.9.1). If it prints something older:
 
      sudo apt update
      sudo apt install python3 python3-venv python3-pip
@@ -1529,7 +1544,7 @@ a terminal (Ctrl+Alt+T opens one on both).
  STEP 4 — Unpack and install netzilla
  ------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.0.tar.gz
+     tar -xzf netzilla-4.9.1.tar.gz
      cd netzilla
      pipx install .
 
@@ -1610,7 +1625,7 @@ Apple Silicon and Intel Macs. Commands go in Terminal.app or iTerm2.
  STEP 3 — Unpack and install netzilla
  -------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.0.tar.gz
+     tar -xzf netzilla-4.9.1.tar.gz
      cd netzilla
      pipx install .
 
@@ -1711,7 +1726,7 @@ same window as netzilla.exe.
  STEP 3 — Unpack and install netzilla
  ------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.0.tar.gz
+     tar -xzf netzilla-4.9.1.tar.gz
      cd netzilla
      pipx install .
 
@@ -1857,10 +1872,10 @@ same window as netzilla.exe.
 
 -------------------------------- 3e. ALL SYSTEMS --------------------------------
 
- UPGRADING FROM AN EARLIER VERSION (any 1.x, 2.x, 3.x or 4.x -> 4.9.0)
+ UPGRADING FROM AN EARLIER VERSION (any 1.x, 2.x, 3.x or 4.x -> 4.9.1)
  ----------------------------------------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.0.tar.gz
+     tar -xzf netzilla-4.9.1.tar.gz
      cd netzilla
      pipx install --force .
      pipx inject netzilla speedtest-cli      # optional; --force wipes it
@@ -2430,7 +2445,7 @@ same window as netzilla.exe.
      pip install -e ".[dev]"
      pytest -q
 
- 1073 checks, about six minutes, run on Linux: macOS and Windows are tested
+ 1087 checks, about six minutes, run on Linux: macOS and Windows are tested
  by faking them, with their tools' recorded output. One check opens
  netzilla's real window and is skipped where there is no display; GitHub
  runs it on Windows with every build of netzilla.exe. No network calls, no

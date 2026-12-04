@@ -763,9 +763,9 @@ def test_settings_opened_first_says_how_graphs_are_really_drawn(tmp_path, monkey
         _app(tmp_path, start_tab="settings"), script)
     assert mode == "text"
     assert note.startswith("Terminal: kitty 0.32.2 · graphs drawn as PIXEL with kitty images")
-    assert re.search(r"NETZILLA\s+4\.9\.0 · kitty 0\.32\.2 · pixel graphs", screen)
+    assert re.search(r"NETZILLA\s+" + re.escape(__version__) + r" · kitty 0\.32\.2 · pixel graphs", screen)
     assert "graphs drawn as TEXT" in note_after and note_after.endswith("Set to Text on SETTINGS.")
-    assert re.search(r"NETZILLA\s+4\.9\.0 · kitty 0\.32\.2 · text graphs", screen_after)
+    assert re.search(r"NETZILLA\s+" + re.escape(__version__) + r" · kitty 0\.32\.2 · text graphs", screen_after)
 
 
 def _screen_text(app) -> list[str]:

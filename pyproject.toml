@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=84.1", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "netzilla"
-version = "4.9.0"
+version = "4.9.1"
 description = "Retro terminal TUI for network engineers: Wi-Fi/RF analysis, LAN diagnostics (ARP/DHCP/SNMP/syslog), DNS/RDAP/DoH, BGP, TLS/CT, threat intel and config review — free and open data sources only, with pixel graphs in kitty and Ghostty."
 readme = "README.txt"
 requires-python = ">=3.10"
@@ -28,7 +28,10 @@ dependencies = [
     "textual>=8.0,<9",
     "httpx>=0.27,<1",
     # Pixel graphs (kitty, Ghostty). If it is missing, graphs are drawn as text.
-    "pillow>=10.1",
+    # 13.0 fixes every known Pillow vulnerability but needs Python 3.11, so
+    # Python 3.10 gets 12.3, the newest Pillow it can run.
+    "pillow>=13.0; python_version >= '3.11'",
+    "pillow>=12.3; python_version < '3.11'",
     # WIFI -> BLUETOOTH and BT TRACKERS (BlueZ on Linux, CoreBluetooth on macOS,
     # WinRT on Windows).
     "bleak>=1.0",
@@ -37,7 +40,7 @@ dependencies = [
 
 [project.optional-dependencies]
 speedtest = ["speedtest-cli>=2.1.3"]
-dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+dev = ["pytest>=9.0.3", "pytest-asyncio>=0.23"]
 
 [project.scripts]
 netzilla = "netzilla.cli:main"
