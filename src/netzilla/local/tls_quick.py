@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import ipaddress
 import re
 import socket
 import ssl
@@ -28,16 +29,34 @@ def without_pem(text: str) -> str:
     return _PEM_RE.sub("(certificate PEM left out)", text or "")
 
 
+def is_ip(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
+def host_port(host: str, port: int) -> str:
+    """host:port, with an IPv6 address in brackets ([2001:db8::1]:443)."""
+    return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+
+
 async def openssl_probe(host: str, port: int = 443, timeout: float = 15.0) -> CommandResult:
-    argv = [
-        "openssl", "s_client",
-        "-connect", f"{host}:{port}",
-        "-servername", host,
-        "-brief",
-    ]
+    argv = ["openssl", "s_client", "-connect", host_port(host, port)]
+    # SNI carries a name, never an address: an appliance reached by its IP
+    # gets no -servername, as a browser would send none.
+    if not is_ip(host):
+        argv += ["-servername", host]
+    argv.append("-brief")
     # An empty stdin, closed at once: s_client finishes the handshake, prints
     # it, sees end-of-input and hangs up — instead of waiting on the terminal.
     result = await run(argv, timeout=timeout, ok_returncodes=(0, 1), stdin_text="")
+    if result.missing_tool:
+        # No openssl at all: hand that back as it is, so the caller can
+        # handshake with Python's TLS instead of showing "not installed" as
+        # if it were the server's answer.
+        return result
     if "unknown option" in f"{result.error}\n{result.output}".lower():
         # LibreSSL (macOS): no -brief. Ask for the full report.
         result = await run(argv[:-1], timeout=timeout, ok_returncodes=(0, 1), stdin_text="")
@@ -82,7 +101,7 @@ async def python_probe(host: str, port: int = 443, timeout: float = 10.0) -> Com
     info = await asyncio.to_thread(inspect_certificate, host, port, timeout)
     return CommandResult(bool(info.get("protocol")), handshake_text(info),
                          "" if info.get("protocol") else info.get("error", ""),
-                         f"python ssl {host}:{port}")
+                         f"python ssl {host_port(host, port)}")
 
 
 def inspect_certificate(host: str, port: int = 443, timeout: float = 10.0) -> dict:
@@ -114,9 +133,9 @@ def inspect_certificate(host: str, port: int = 443, timeout: float = 10.0) -> di
         info["verified"] = False
         info["error"] = f"TLS error: {exc}"
     except socket.timeout:
-        info["error"] = f"Connection to {host}:{port} timed out."
+        info["error"] = f"Connection to {host_port(host, port)} timed out."
     except OSError as exc:
-        info["error"] = f"Could not connect to {host}:{port} — {exc.strerror or exc}"
+        info["error"] = f"Could not connect to {host_port(host, port)} — {exc.strerror or exc}"
     return info
 
 

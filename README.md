@@ -9,7 +9,7 @@ Twenty-one tabs, seventeen dark colour themes, **free and open data sources
 only**, and zero setup to start using most of it. Runs on **Linux, macOS and
 Windows**, in a terminal or in a window of its own (`netzilla.exe` on
 Windows), with pixel graphs wherever the terminal can draw them and clean
-text everywhere else. **Version 4.9.1.**
+text everywhere else. **Version 4.9.2.**
 
 ![LIVE AIR in kitty — every Wi-Fi network graphed live](docs/showcase/live-air.gif)
 
@@ -17,6 +17,18 @@ text everywhere else. **Version 4.9.1.**
 troubleshooting tip, and what changed in each release.
 
 ## What's new in 4.9
+
+**4.9.2** checks every button against what it does and what its card says,
+and fixes what didn't match: QUICK CHECK and OPENSSL HANDSHAKE take an IP
+address (and OPENSSL HANDSHAKE uses Python's own TLS when openssl isn't
+installed); RESOLVER CHECK no longer warns of hijacking when no resolver
+answered; RIPE WHOIS takes a prefix, works for unrouted space and shows
+route objects; SYSLOG CATCH no longer holds its port after a typo; SEARCH
+FAMILIES matches every word (its own example, `catalyst 3850`, found
+nothing); CONFIG no longer lists "protocol" as an err-disabled port; the
+SETTINGS drop-downs follow T and Ctrl+P, so SAVE keeps the theme on screen;
+Enter in a SETTINGS box saves; TEST KEYS checks the NVD key; and several
+help cards now say what their buttons really do.
 
 **4.9.1** asks for versions with no known security holes: Pillow 13.0+ on
 Python 3.11 and later (12.3, the newest it can run, on Python 3.10),
@@ -126,7 +138,7 @@ Then, on any of them:
 
 ```bash
 cd ~/Downloads
-tar -xzf netzilla-4.9.1.tar.gz   # or: git clone https://github.com/BravoDeltaThr33/netzilla
+tar -xzf netzilla-4.9.2.tar.gz   # or: git clone https://github.com/BravoDeltaThr33/netzilla
 cd netzilla
 pipx install .                   # upgrading: pipx install --force . (settings are kept)
 netzilla                         # opens on DASH
@@ -348,7 +360,7 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-1087 tests, all offline: recorded or mocked responses, a fake terminal, macOS
+1110 tests, all offline: recorded or mocked responses, a fake terminal, macOS
 and Windows faked with their tools' recorded output and the Windows API
 structures built byte by byte, and fake DNS servers, sockets and Windows
 console. They press every button on every tab and every documented key, in

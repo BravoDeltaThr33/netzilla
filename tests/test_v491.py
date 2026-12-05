@@ -59,7 +59,8 @@ RUNTIME = _requirements(PROJECT["project"]["dependencies"])
 
 
 def test_version_is_491():
-    assert __version__ == "4.9.1"
+    """The floors below arrived in 4.9.1; later releases keep them."""
+    assert tuple(int(p) for p in __version__.split(".")[:3]) >= (4, 9, 1), __version__
     assert PROJECT["project"]["version"] == __version__
 
 
@@ -124,12 +125,8 @@ def test_no_older_floors_left():
 
 
 def test_docs_name_491():
+    """4.9.1's entry stays in the history; test_v492 checks the version the
+    docs are written for now."""
     readme_txt = (ROOT / "README.txt").read_text(encoding="utf-8")
-    assert " netzilla 4.9.1\n" in readme_txt
-    assert " 4.9.1 — " in readme_txt
-    assert "netzilla-4.9.1.tar.gz" in readme_txt
-    assert "Version 4.9.1." in (ROOT / "README.md").read_text(encoding="utf-8")
-    friend = (ROOT / "INSTALL-FOR-FRIEND.txt").read_text(encoding="utf-8")
-    assert "Installing netzilla 4.9.1" in friend
-    assert "netzilla-4.9.1-friend.tar.gz" in friend
-    assert "4.9.0" not in friend
+    assert " 4.9.1 — safer minimum versions." in readme_txt
+    assert "**4.9.1**" in (ROOT / "README.md").read_text(encoding="utf-8")

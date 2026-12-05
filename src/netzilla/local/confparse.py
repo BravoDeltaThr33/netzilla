@@ -79,8 +79,11 @@ def err_disabled(text: str) -> list[str]:
         name = m.group("name")
         if name.lower() not in ("port", "interface") and name not in names:
             names.append(name)
-    # Also catch "is down (err-disabled)" phrasing from show interfaces.
-    for m in re.finditer(r"(\S+)\s+is\s+down\s*\(err-disabled\)", text, re.IGNORECASE):
+    # Also catch "is down (err-disabled)" phrasing from show interfaces —
+    # only where it opens a line: inside "…, line protocol is down
+    # (err-disabled)" the word before "is down" is "protocol", not a port.
+    for m in re.finditer(r"^\s*(\S+)\s+is\s+down\s*\(err-disabled\)", text,
+                         re.IGNORECASE | re.MULTILINE):
         if m.group(1) not in names:
             names.append(m.group(1))
     return names

@@ -77,8 +77,8 @@ class SettingsPane(CollapsibleControls, Vertical):
         scroll = VerticalScroll(classes="settings-scroll")
         with scroll:
             yield control_head(
-                "netzilla ships with no keys: type yours and SAVE to use them; clear a "
-                "box and SAVE to remove one. They are kept (0600) in "
+                "netzilla ships with no keys: type yours and SAVE (or press Enter) to "
+                "use them; clear a box and SAVE to remove one. They are kept (0600) in "
                 f"{_short_path(config.path)}; NETZILLA_<KEY> environment variables "
                 "win over them."
             )
@@ -249,8 +249,31 @@ class SettingsPane(CollapsibleControls, Vertical):
     def refresh_graphics(self) -> None:
         """The terminal note and KEYS AND STORAGE again: graphics, colours,
         glyphs or the theme changed somewhere else (the command palette, T)."""
+        self._sync_selects()
         self._graphics_note()
         self._status_panel()
+
+    def _sync_selects(self) -> None:
+        """The drop-downs show what is in effect, whoever changed it — T,
+        Ctrl+T or the command palette — so SAVE SETTINGS never writes back a
+        theme the screen has already moved on from."""
+        config = self.app.config_obj  # type: ignore[attr-defined]
+        wanted = {
+            "theme-select": (config.theme, PALETTES),
+            "graphics-select": (config.graphics, GRAPHICS_MODES),
+        }
+        for select_id, (key, modes, _labels) in DISPLAY_SELECTS.items():
+            wanted[select_id] = (getattr(config, key, "auto"), modes)
+        for select_id, (value, allowed) in wanted.items():
+            if value not in allowed:
+                continue
+            try:
+                select = self.query_one(f"#{select_id}", Select)
+            except Exception:
+                continue
+            if select.value != value:
+                with select.prevent(Select.Changed):
+                    select.value = value
 
     def _status_panel(self) -> None:
         """What is set, where everything is kept, and what netzilla is running
@@ -359,6 +382,12 @@ class SettingsPane(CollapsibleControls, Vertical):
             text.append(f" {glyphs.capitalize()}: {info.glyphs_how}.", style=palette.muted)
         note.update(text)
 
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        """Enter in a key box or the timeout box saves, as SAVE SETTINGS does
+        — on every other tab Enter runs the box's button too."""
+        event.stop()
+        self._save()
+
     def on_button_pressed(self, event: Button.Pressed) -> None:
         button_id = event.button.id or ""
         event.stop()
@@ -451,7 +480,7 @@ class SettingsPane(CollapsibleControls, Vertical):
         before it is saved. The cache is bypassed — a cached success from an
         older key would otherwise prove nothing.
         """
-        from ..clients import abuseipdb, greynoise, urlhaus, virustotal
+        from ..clients import abuseipdb, greynoise, nvd, urlhaus, virustotal
 
         self._apply_inputs()
         services = self.app.services
@@ -472,6 +501,8 @@ class SettingsPane(CollapsibleControls, Vertical):
              lambda: greynoise.check(services, probe_ip)),
             ("URLhaus", "abusech_auth_key",
              lambda: urlhaus.check_host(services, "example.com", allow_offline=False)),
+            ("NVD", "nvd_api_key",
+             lambda: nvd.get_cve(services, "CVE-2021-44228")),
         ]
 
         rows = []
@@ -490,6 +521,12 @@ class SettingsPane(CollapsibleControls, Vertical):
                     )
                 elif outcome.ok:
                     verdict = Text("WORKING", style=palette.success)
+                elif key == "nvd_api_key" and outcome.status_code in (401, 403, 404):
+                    # NVD answers a bad apiKey with an error rather than a
+                    # 401; a CVE that certainly exists cannot be "not found".
+                    verdict = Text(
+                        f"KEY REJECTED (HTTP {outcome.status_code}) — NVD also "
+                        "works without a key", style=palette.error)
                 else:
                     first_line = str(outcome.error).splitlines()[0] if outcome.error else "failed"
                     verdict = Text(first_line[:90], style=palette.error)

@@ -1,5 +1,5 @@
 ===============================================================================
- netzilla 4.9.1
+ netzilla 4.9.2
  A retro terminal toolkit for network administrators
  Runs on Linux, macOS and Windows, in a terminal or a window of its own
  Free and open data sources only · pixel graphs in kitty, Ghostty,
@@ -31,6 +31,48 @@ openssl, ping, traceroute, mtr) that no API should be replacing.
 -------------------------------------------------------------------------------
  1. WHAT'S NEW
 -------------------------------------------------------------------------------
+
+ 4.9.2 — every button checked against what it does and what it says.
+
+   Every control on all 21 tabs was pressed, typed into and read back,
+   with and without the tools it wraps, and every help card was checked
+   against what its button really does. What was wrong is fixed:
+
+   SSL/TLS     QUICK CHECK and OPENSSL HANDSHAKE take an IP address, for
+               the switch, firewall or printer you reach by its address.
+               SSL LABS and CERT SEARCH say why they need a name.
+               Without openssl installed, OPENSSL HANDSHAKE showed "not
+               installed" as if the server had said it; it now shakes
+               hands with Python's own TLS, as it already did on Windows.
+   DNS/WHOIS   RESOLVER CHECK warned of hijacking when no resolver had
+               answered at all. It now says none answered, and names a
+               resolver that failed instead of counting it as a
+               disagreement.
+   BGP/ASN     RIPE WHOIS takes a prefix, as its card always said, works
+               for addresses nobody routes, shows the route objects (the
+               origin AS a prefix is registered to) and says so when
+               nothing is on record.
+   LAN         SYSLOG CATCH with a typo in REFRESH EVERY kept its port
+               open until netzilla quit, so the next try said "address
+               already in use". Every box is now checked before the port
+               is opened.
+   LIFECYCLE   SEARCH FAMILIES found nothing for its own example,
+               catalyst 3850. Every word typed now has to match, in any
+               order.
+   CONFIG      ANALYSE listed "protocol" as an err-disabled port.
+   THREAT      URLHAUS CHECK's "answered from the snapshot" note cut its
+               reason off in the middle of a web address.
+   SETTINGS    The theme drop-down stayed on the old theme after T,
+               Ctrl+T or Ctrl+P, and SAVE SETTINGS then saved that old
+               theme; every drop-down now follows the change. Enter in a
+               box saves. TEST KEYS tests the optional NVD key too.
+   Help cards  ALL RECORDS lists PTR; WHOIS says it works without the
+               whois program; FULL REPORT says geolocation runs first;
+               the LAN cards give each Seconds default; FILE HASH shows
+               the Windows and macOS hash commands; BANDWIDTH no longer
+               says it is Linux-only.
+     1110 tests (23 new).
+
 
  4.9.1 — safer minimum versions.
 
@@ -1544,7 +1586,7 @@ a terminal (Ctrl+Alt+T opens one on both).
  STEP 4 — Unpack and install netzilla
  ------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.1.tar.gz
+     tar -xzf netzilla-4.9.2.tar.gz
      cd netzilla
      pipx install .
 
@@ -1625,7 +1667,7 @@ Apple Silicon and Intel Macs. Commands go in Terminal.app or iTerm2.
  STEP 3 — Unpack and install netzilla
  -------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.1.tar.gz
+     tar -xzf netzilla-4.9.2.tar.gz
      cd netzilla
      pipx install .
 
@@ -1726,7 +1768,7 @@ same window as netzilla.exe.
  STEP 3 — Unpack and install netzilla
  ------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.1.tar.gz
+     tar -xzf netzilla-4.9.2.tar.gz
      cd netzilla
      pipx install .
 
@@ -1872,10 +1914,10 @@ same window as netzilla.exe.
 
 -------------------------------- 3e. ALL SYSTEMS --------------------------------
 
- UPGRADING FROM AN EARLIER VERSION (any 1.x, 2.x, 3.x or 4.x -> 4.9.1)
+ UPGRADING FROM AN EARLIER VERSION (any 1.x, 2.x, 3.x or 4.x -> 4.9.2)
  ----------------------------------------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.1.tar.gz
+     tar -xzf netzilla-4.9.2.tar.gz
      cd netzilla
      pipx install --force .
      pipx inject netzilla speedtest-cli      # optional; --force wipes it
@@ -2445,7 +2487,7 @@ same window as netzilla.exe.
      pip install -e ".[dev]"
      pytest -q
 
- 1087 checks, about six minutes, run on Linux: macOS and Windows are tested
+ 1110 checks, about six minutes, run on Linux: macOS and Windows are tested
  by faking them, with their tools' recorded output. One check opens
  netzilla's real window and is skipped where there is no display; GitHub
  runs it on Windows with every build of netzilla.exe. No network calls, no

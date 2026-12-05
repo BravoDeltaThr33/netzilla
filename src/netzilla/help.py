@@ -59,8 +59,9 @@ HELP: dict[str, dict[str, ToolHelp]] = {
     "IPLookupPane": {
         "full": H(
             "Type an IPv4/IPv6 address (or leave blank for your own public IP). "
-            "Runs geolocation, AbuseIPDB, VirusTotal, GreyNoise and VPN/proxy "
-            "detection in parallel.",
+            "Runs geolocation first (it finds your own IP when the box is blank), "
+            "then AbuseIPDB, VirusTotal, GreyNoise and VPN/proxy detection in "
+            "parallel.",
             uses=(
                 "An unknown IP keeps showing up in firewall denies — who is it?",
                 "Triage a source IP from a SIEM alert in one screen.",
@@ -146,8 +147,8 @@ HELP: dict[str, dict[str, ToolHelp]] = {
     # ------------------------------------------------------------ DNS/WHOIS
     "DNSWhoisPane": {
         "records": H(
-            "Type a domain. Queries A, AAAA, MX, NS, TXT, SOA, CNAME, CAA and SRV "
-            "with local dig. Put a resolver in 'DNS server' to ask that server "
+            "Type a domain. Queries A, AAAA, MX, NS, TXT, SOA, CNAME, CAA, SRV and "
+            "PTR with local dig. Put a resolver in 'DNS server' to ask that server "
             "instead of your system resolver. Internal servers work too.",
             uses=(
                 "Check mail routing (MX) and SPF/DMARC (TXT) for a domain.",
@@ -176,7 +177,9 @@ HELP: dict[str, dict[str, ToolHelp]] = {
                 "Owner of an IP block (ARIN/RIPE/APNIC record).",
             ),
             targets=("example.com", "8.8.8.8"),
-            note="Needs whois:  sudo apt install whois",
+            note="Uses whois (sudo apt install whois). Without it netzilla asks the "
+                 "WHOIS servers itself — IANA first, then the registry it names — "
+                 "over outbound TCP port 43.",
         ),
         "resolver": H(
             "Type a domain. Asks Cloudflare, Google and Quad9 over DNS-over-HTTPS "
@@ -236,9 +239,10 @@ HELP: dict[str, dict[str, ToolHelp]] = {
     # ------------------------------------------------------------ SSL/TLS
     "SSLTLSPane": {
         "quick": H(
-            "Type a hostname (and a port if it's not 443). Connects locally and "
-            "reads the certificate: issuer, SANs, expiry, chain trust, hostname "
-            "match. Under a second. Works on internal hosts.",
+            "Type a hostname or an IP (and a port if it's not 443). Connects "
+            "locally and reads the certificate: issuer, SANs, expiry, chain trust, "
+            "hostname match. Under a second. Works on internal hosts — a switch, "
+            "firewall or printer by its IP too.",
             uses=(
                 "How many days until this cert expires?",
                 "The browser says 'not secure'. Is it the chain, the name, or "
@@ -250,12 +254,14 @@ HELP: dict[str, dict[str, ToolHelp]] = {
                 "self-signed.badssl.com — self-signed",
                 "untrusted-root.badssl.com — unknown CA",
                 "badssl.com — a good baseline",
+                "your router's IP, e.g. 192.168.1.1 — a self-signed admin page "
+                "shows its SHA-256 fingerprint",
             ),
         ),
         "labs": H(
-            "Type a public hostname. Runs Qualys SSL Labs' full graded "
-            "assessment (protocols, ciphers, known vulns). Results are cached "
-            "24 h.",
+            "Type a public hostname (SSL Labs grades names, not IPs). Runs "
+            "Qualys SSL Labs' full graded assessment (protocols, ciphers, known "
+            "vulns). Results are cached 24 h.",
             uses=(
                 "Prove to an auditor a site scores A or better.",
                 "Check a load balancer after a cipher-suite change.",
@@ -265,8 +271,8 @@ HELP: dict[str, dict[str, ToolHelp]] = {
                  "SSL Labs refuses a few reserved names such as example.com.",
         ),
         "openssl": H(
-            "Type a hostname and port. Shows the raw openssl s_client handshake: "
-            "negotiated protocol, cipher, and the full chain as served.",
+            "Type a hostname or an IP, and a port. Shows the raw openssl s_client "
+            "handshake: negotiated protocol, cipher, and the full chain as served.",
             uses=(
                 "The server is missing an intermediate certificate. See exactly "
                 "what it sends.",
@@ -277,7 +283,10 @@ HELP: dict[str, dict[str, ToolHelp]] = {
                 "tls-v1-2.badssl.com, port 1012 — TLS 1.2 only",
                 "smtp.gmail.com, port 465",
             ),
-            note="Needs openssl:  sudo apt install openssl",
+            note="Uses openssl (sudo apt install openssl). Without it netzilla shakes "
+                 "hands with Python's own TLS instead: protocol, cipher, the "
+                 "server's certificate and whether it verifies, but not the whole "
+                 "chain as served.",
         ),
         "certs": H(
             "Type a domain. Searches Certificate Transparency logs (crt.sh) for "
@@ -321,10 +330,13 @@ HELP: dict[str, dict[str, ToolHelp]] = {
             targets=("AS13335", "AS7922 — Comcast"),
         ),
         "whois": H(
-            "Type an IP, prefix or AS. Fetches the RIPE-database WHOIS objects "
-            "(route, aut-num, inetnum) via RIPEstat.",
+            "Type an IP, a prefix or an AS. Fetches the WHOIS objects (inetnum, "
+            "aut-num) and the route objects that name a prefix's origin AS, via "
+            "RIPEstat — from whichever registry holds them, ARIN and APNIC "
+            "included. Unrouted addresses work too.",
             uses=("Find the maintainer and route objects behind a prefix.",),
-            targets=("193.0.6.139 — ripe.net", "AS3333 — RIPE NCC"),
+            targets=("193.0.6.139 — ripe.net", "193.0.0.0/21 — RIPE NCC's prefix",
+                     "AS3333 — RIPE NCC"),
         ),
         "snapshot": H(
             "Type an IP. Records its current origin AS and prefix locally, and "
@@ -521,7 +533,8 @@ HELP: dict[str, dict[str, ToolHelp]] = {
         ),
         "dhcp": H(
             "No target needed. Broadcasts a DHCPDISCOVER and lists every server "
-            "that offers. 'Seconds' = how long to wait for offers.",
+            "that offers. 'Seconds' = how long to wait for offers (2–30; blank "
+            "= 5).",
             uses=(
                 "Clients are getting the wrong gateway. Is there a rogue DHCP "
                 "server (a home router someone plugged in)?",
@@ -530,8 +543,8 @@ HELP: dict[str, dict[str, ToolHelp]] = {
             note="Needs root:  sudo netzilla",
         ),
         "dupip": H(
-            "Type one IP. Watches ARP for that address for 'Seconds' seconds and "
-            "flags it if more than one MAC answers.",
+            "Type one IP. Watches ARP for that address for 'Seconds' seconds "
+            "(2–30; blank = 8) and flags it if more than one MAC answers.",
             uses=(
                 "A user's connection drops every few minutes. Is someone else "
                 "using their static IP?",
@@ -540,7 +553,7 @@ HELP: dict[str, dict[str, ToolHelp]] = {
         ),
         "snmp": H(
             "Type a device IP, set the SNMP community, and set the poll interval "
-            "in 'Seconds'. Reads sysName/sysDescr/uptime, then samples interface "
+            "in 'Seconds' (2–30; blank = 5). Reads sysName/sysDescr/uptime, then samples interface "
             "counters twice for live Mbps and error deltas (SNMP v2c).",
             uses=(
                 "Is this uplink saturated right now?",
@@ -556,7 +569,8 @@ HELP: dict[str, dict[str, ToolHelp]] = {
         ),
         "syslog": H(
             "Listens on UDP/514 unless you type a port number (e.g. 1514) in the "
-            "target field. 'Seconds' = how long to collect (5–300). Point devices "
+            "target field. 'Seconds' = how long to collect (5–300; blank = 20). "
+            "Point devices "
             "at this machine's IP and messages appear in a table. Without root, "
             "514 falls back to 1514 automatically.",
             uses=(
@@ -945,7 +959,8 @@ HELP: dict[str, dict[str, ToolHelp]] = {
         ),
         "search": H(
             "Type a vendor or series in the second field. Lists matching "
-            "product families and their slugs.",
+            "product families and their slugs — every word you type has to "
+            "match, in any order.",
             uses=("You know it's 'a Catalyst 3850' but not the exact SKU.",),
             targets=("catalyst 3850", "juniper ex", "fortigate"),
         ),
@@ -1462,7 +1477,6 @@ HELP: dict[str, dict[str, ToolHelp]] = {
                 "Confirm a transfer is actually moving bytes.",
             ),
             targets=("just press it",),
-            note="Linux-only, like anything reading /proc/net/dev.",
         ),
         "blacklist": H(
             "Put the path of a file of bad IPs (one IP or CIDR per line, # for "
@@ -1530,8 +1544,8 @@ _SYSLOG_SELF_TEST = (
 ON_OS: dict[str, dict[tuple[str, str], dict]] = {
     "windows": {
         ("DNSWhoisPane", "records"): dict(
-            usage="Type a domain. Queries A, AAAA, MX, NS, TXT, SOA, CNAME, CAA and "
-                  "SRV at once. Windows has no dig, so netzilla asks Cloudflare over "
+            usage="Type a domain. Queries A, AAAA, MX, NS, TXT, SOA, CNAME, CAA, SRV "
+                  "and PTR at once. Windows has no dig, so netzilla asks Cloudflare over "
                   "DNS-over-HTTPS instead — or uses dig.exe if you have put one on "
                   "your PATH.",
             note="Over DNS-over-HTTPS the DNS server box can't be honoured and "
@@ -1573,7 +1587,8 @@ ON_OS: dict[str, dict[tuple[str, str], dict]] = {
         ),
         ("LANPane", "syslog"): dict(
             usage="Listens on UDP/514 unless you type a port number (e.g. 1514) in "
-                  "the target field. 'Seconds' = how long to collect (5–300). Point "
+                  "the target field. 'Seconds' = how long to collect (5–300; blank = "
+                  "20). Point "
                   "devices at this machine's IP and messages appear in a table. No "
                   "administrator rights needed.",
             targets=(_SYSLOG_SELF_TEST.format(python="py"),
@@ -1695,6 +1710,12 @@ ON_OS: dict[str, dict[tuple[str, str], dict]] = {
                  "minutes for privacy, so one phone can appear more than once. "
                  "Distance is a rough estimate from signal strength.",
         ),
+        ("ThreatIntelPane", "hash"): dict(
+            usage="Paste an MD5, SHA-1 or SHA-256 (32/40/64 hex characters). Asks "
+                  "VirusTotal whether that file is known. The file itself is never "
+                  "uploaded. To get a hash:  certutil -hashfile <file> SHA256",
+            note="",
+        ),
         ("FlowPane", "connections"): dict(
             note="Reads the connection table through Windows' IP Helper API: every "
                  "socket and the program that owns it, with no administrator rights. "
@@ -1733,7 +1754,8 @@ ON_OS: dict[str, dict[tuple[str, str], dict]] = {
         ),
         ("LANPane", "syslog"): dict(
             usage="Listens on UDP/514 unless you type a port number (e.g. 1514) in "
-                  "the target field. 'Seconds' = how long to collect (5–300). Point "
+                  "the target field. 'Seconds' = how long to collect (5–300; blank = "
+                  "20). Point "
                   "devices at this machine's IP and messages appear in a table. macOS "
                   "lets any user listen on 514, so no sudo is needed.",
             targets=(_SYSLOG_SELF_TEST.format(python="python3"),
@@ -1860,6 +1882,12 @@ ON_OS: dict[str, dict[tuple[str, str], dict]] = {
                  "scan asks whether your terminal app may use Bluetooth (System "
                  "Settings → Privacy & Security → Bluetooth). Distance is a rough "
                  "estimate from signal strength.",
+        ),
+        ("ThreatIntelPane", "hash"): dict(
+            usage="Paste an MD5, SHA-1 or SHA-256 (32/40/64 hex characters). Asks "
+                  "VirusTotal whether that file is known. The file itself is never "
+                  "uploaded. To get a hash:  shasum -a 256 <file>",
+            note="",
         ),
         ("FlowPane", "connections"): dict(
             note="Reads the connection table with netstat and process names with "

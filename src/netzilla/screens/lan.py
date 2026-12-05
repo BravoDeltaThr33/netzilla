@@ -53,7 +53,7 @@ class LANPane(LookupPane):
             "blank = this machine's subnet · e.g. 192.168.1.0/24 · one IP for IDENTIFY",
         ),
         Field("community", "SNMP community", "public", width=22),
-        Field("secs", "Seconds", "5", width=22),
+        Field("secs", "Seconds", "blank = default", width=22),
         Field("every", "Refresh every (s)", "blank = 1", width=22),
     )
     ACTIONS = (
@@ -476,6 +476,9 @@ class LANPane(LookupPane):
     async def _syslog(self) -> None:
         port, explicit = self._syslog_port()
         seconds = self._secs(20, 5, 300)
+        # Every input is checked before the port is opened: a typo found after
+        # it would leave the listener holding the port until netzilla quit.
+        every = self._every(1.0)
         fallback_note = ""
 
         collector = syslog.SyslogCollector(port=port)
@@ -512,11 +515,10 @@ class LANPane(LookupPane):
             )
             return
 
-        every = self._every(1.0)
         # Live: the newest messages as they arrive, refreshed every `every`.
         live_panel = Static(classes="result-panel")
-        await self.push_widget(live_panel)
         try:
+            await self.push_widget(live_panel)
             loop = asyncio.get_running_loop()
             deadline = loop.time() + seconds
             shown = -1

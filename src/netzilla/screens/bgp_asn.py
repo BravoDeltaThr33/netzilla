@@ -7,7 +7,7 @@ import asyncio
 from ..clients import ripestat
 from ..local import cymru, history
 from ..render import group, kv_panel, table_panel, verdict_line
-from ..validators import ValidationError, valid_asn, valid_ip
+from ..validators import ValidationError, valid_asn, valid_ip, valid_network
 from .base import Action, Field, LookupPane
 
 
@@ -34,6 +34,12 @@ class BGPPane(LookupPane):
         raw = self.field("resource")
         if not raw:
             raise ValidationError("Enter an IP address or an AS number.")
+
+        if action == "whois":
+            # WHOIS objects exist for addresses that are not routed too, so
+            # this needs no origin AS — and it takes a prefix as well.
+            await self._whois(raw)
+            return
 
         asn = None
         ip = None
@@ -131,22 +137,47 @@ class BGPPane(LookupPane):
                     subtitle=f"{len(neighbours)} observed",
                 )
             )
-        elif action == "whois":
-            result = await ripestat.whois(self.services, raw)
-            await self.finish()
-            if not result.ok:
-                await self.push_error("RIPEstat", result.error or "")
-                return
-            for record in (result.data.get("records") or [])[:6]:
+
+    async def _whois(self, raw: str) -> None:
+        """RIPE WHOIS for an IP, a prefix or an AS: the registry objects
+        (inetnum, aut-num…) and the route objects that name an origin AS."""
+        raw = raw.strip()
+        try:
+            resource = f"AS{valid_asn(raw)}"
+        except ValidationError:
+            try:
+                resource = valid_ip(raw)
+            except ValidationError:
+                if "/" not in raw:
+                    raise ValidationError(
+                        f"'{raw}' is not an IP address, a prefix (193.0.0.0/21) "
+                        "or an AS number.")
+                resource = str(valid_network(raw))
+        await self.begin(f"Fetching the WHOIS objects for {resource}…")
+        result = await ripestat.whois(self.services, resource)
+        await self.finish()
+        if not result.ok:
+            await self.push_error("RIPEstat", result.error or "")
+            return
+        shown = 0
+        for title, key in (("RIPE WHOIS record", "records"),
+                           ("Route object (IRR)", "irr_records")):
+            for record in (result.data.get(key) or [])[:6]:
+                if not isinstance(record, list):
+                    continue
                 rows = [
                     (item.get("key", "—"), item.get("value", "—"))
                     for item in record
                     if isinstance(item, dict)
                 ]
                 if rows:
-                    await self.push(
-                        kv_panel(self.palette, "RIPE WHOIS record", rows)
-                    )
+                    shown += 1
+                    await self.push(kv_panel(self.palette, title, rows))
+        if not shown:
+            await self.push_warning(
+                "No WHOIS objects",
+                f"The registries RIPEstat asks hold no WHOIS objects for {resource}.",
+            )
 
     async def _from_ip(self, ip: str) -> None:
         await self.begin(

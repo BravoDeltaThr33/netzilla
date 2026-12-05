@@ -120,7 +120,7 @@ async def check_host(
     if live.ok or not allow_offline:
         return live
     return await _offline(offline_host, host,
-                          f"Live API unavailable ({_first_line(live.error)}).")
+                          f"Live API unavailable: {_first_line(live.error)}")
 
 
 async def check_url(
@@ -132,11 +132,16 @@ async def check_url(
     if live.ok or not allow_offline:
         return live
     return await _offline(offline_url, url,
-                          f"Live API unavailable ({_first_line(live.error)}).")
+                          f"Live API unavailable: {_first_line(live.error)}")
 
 
-def _first_line(text: str | None) -> str:
-    return (text or "error").splitlines()[0][:80]
+def _first_line(text: str | None, limit: int = 140) -> str:
+    """The first line of an error, cut at a word if it is long — never in
+    the middle of a URL."""
+    line = ((text or "error").splitlines() or ["error"])[0].strip()
+    if len(line) > limit:
+        line = line[:limit].rsplit(" ", 1)[0].rstrip(" ,;:(") + " …"
+    return line if line.endswith((".", "…")) else line + "."
 
 
 # ------------------------------------------------------------- rendering

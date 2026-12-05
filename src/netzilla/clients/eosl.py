@@ -12,6 +12,8 @@ reason this source survived the trim: the answer is verifiable.
 
 from __future__ import annotations
 
+import re
+
 from ..cache import TTL
 from ..services import ApiResult, Services
 
@@ -70,18 +72,33 @@ async def family(services: Services, slug: str) -> ApiResult:
     )
 
 
+def _words(text: str) -> str:
+    """Lower case, with hyphens, slashes and underscores as spaces, so
+    'catalyst 3850' meets the slug 'cisco-catalyst-3850'."""
+    return " ".join(re.sub(r"[-_/]+", " ", text.lower()).split())
+
+
 def search_families(items: list, term: str, limit: int = 25) -> list[dict]:
-    """Local substring search over the cached family index."""
-    needle = term.lower()
+    """Local search over the cached family index (slug, vendor, series, line,
+    category, name). A family matches when it contains what was typed, or
+    when every word typed starts one of its words, in any order — so
+    'catalyst 3850' and '3850 cisco' both find cisco-catalyst-3850."""
+    phrase = _words(term)
+    words = phrase.split()
+    if not words:
+        return []
     hits = []
     for item in items:
         if not isinstance(item, dict):
             continue
-        haystack = " ".join(
+        haystack = _words(" ".join(
             str(item.get(field, ""))
             for field in ("slug", "vendor", "series", "line", "category", "name")
-        ).lower()
-        if needle in haystack:
+        ))
+        tokens = haystack.split()
+        if phrase in haystack or all(
+            any(token.startswith(word) for token in tokens) for word in words
+        ):
             hits.append(item)
         if len(hits) >= limit:
             break

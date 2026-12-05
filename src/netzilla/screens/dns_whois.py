@@ -326,6 +326,7 @@ class DNSWhoisPane(LookupPane):
         result = await doh.resolve_all(self.services, domain, rtype)
         await self.finish()
         agree, summary = doh.consensus(result)
+        answered = doh.answered(result)
         await self.push(
             verdict_line(self.palette, "Resolvers", summary, "ok" if agree else "warn")
         )
@@ -336,7 +337,19 @@ class DNSWhoisPane(LookupPane):
                 subtitle="DNS-over-HTTPS · Cloudflare / Google / Quad9",
             )
         )
-        if not agree:
+        if len(answered) < 2:
+            if self.services.offline:
+                return  # the table already says why: offline mode
+            await self.push_warning(
+                "Too few answers to compare",
+                "A resolver check needs answers from at least two of Cloudflare, "
+                "Google and Quad9; the reason each one failed is in the table "
+                "above. These questions go over HTTPS (Quad9's on port 5053), so "
+                "a firewall or proxy that blocks DNS-over-HTTPS stops them. To "
+                "compare resolvers without it, put each one in the DNS server "
+                "box in turn and press RECORDS.",
+            )
+        elif not agree:
             await self.push_warning(
                 "Resolvers disagree",
                 "Different resolvers returned different answers for this name. "

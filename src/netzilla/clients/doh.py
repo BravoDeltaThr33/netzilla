@@ -147,22 +147,37 @@ def _rcode(status) -> str:
     }.get(status, str(status) if status is not None else "?")
 
 
+def answered(result: dict) -> list[str]:
+    """The resolvers that gave an answer (an error is not one)."""
+    return [r for r, info in (result.get("resolvers") or {}).items()
+            if not info.get("error")]
+
+
 def consensus(result: dict) -> tuple[bool, str]:
-    """(all_agree, human_summary). Agreement = identical answer sets."""
+    """(all_agree, human_summary). Agreement = the same status and the same
+    answer set from at least two resolvers, and from every one that answered.
+    A resolver that failed is named, not counted as a disagreement."""
     resolvers = result.get("resolvers") or {}
-    answered = {
-        r: tuple(info["answers"])
+    sets = {
+        r: (info.get("status_name"), tuple(info["answers"]))
         for r, info in resolvers.items()
         if not info.get("error")
     }
-    if not answered:
-        return False, "No resolver returned an answer."
-    distinct = set(answered.values())
+    failed = [r for r, info in resolvers.items() if info.get("error")]
+    if not sets:
+        return False, "No resolver answered, so there is nothing to compare."
+    if len(sets) == 1:
+        return False, (f"Only {next(iter(sets))} answered, so there is nothing "
+                       "to compare it with.")
+    also = f" ({', '.join(failed)} did not answer)" if failed else ""
+    distinct = set(sets.values())
     if len(distinct) == 1:
+        if failed:
+            return True, f"The {len(sets)} resolvers that answered agree{also}."
         return True, "All resolvers agree."
     return False, (
         f"{len(distinct)} different answer sets across "
-        f"{len(answered)} resolvers — possible hijack, split-horizon or filtering."
+        f"{len(sets)} resolvers — possible hijack, split-horizon or filtering{also}."
     )
 
 

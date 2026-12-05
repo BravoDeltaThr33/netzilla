@@ -948,8 +948,11 @@ def test_every_button_on_every_tab_runs_without_a_bug(tmp_path, monkeypatch):
                                if (b.id or "").startswith("act-")]:
                     if (tab_id, button.id) in (("lan", "act-syslog"), ("lan", "act-dupip"),
                                                ("flow", "act-watch"), ("diag", "act-ntp"),
-                                               ("lan", "act-dhcp")):
-                        continue        # long listeners: covered by their own tests
+                                               ("lan", "act-dhcp"), ("capture", "act-live")):
+                        # Long listeners: covered by their own tests. LIVE
+                        # CAPTURE runs until STOP LIVE wherever capturing is
+                        # allowed (root, or the wireshark group).
+                        continue
                     for field, value in values.get(tab_id, {}).items():
                         for box in pane.query(f"#in-{field}"):
                             if isinstance(box, Input):

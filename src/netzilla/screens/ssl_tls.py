@@ -8,7 +8,7 @@ from .. import hostos
 from ..clients import crtsh, ssllabs
 from ..local import tls_quick
 from ..render import group, kv_panel, table_panel, text_panel, verdict_line
-from ..validators import ValidationError, valid_domain
+from ..validators import ValidationError, valid_domain, valid_host
 from .base import Action, Field, LookupPane
 
 
@@ -16,11 +16,12 @@ class SSLTLSPane(LookupPane):
     PANE_TITLE = "SSL / TLS HEALTH"
     DESCRIPTION = (
         "QUICK CHECK inspects the certificate locally in under a second and "
-        "works against internal hosts. SSL LABS runs the full graded "
-        "assessment — slower, public hosts only, and cached for 24 hours."
+        "works against internal hosts, by name or by IP. SSL LABS runs the "
+        "full graded assessment — slower, public hostnames only, and cached "
+        "for 24 hours."
     )
     FIELDS = (
-        Field("host", "Hostname", "example.com"),
+        Field("host", "Hostname or IP", "example.com  or  192.168.1.1"),
         Field("port", "Port", "443", width=14),
     )
     ACTIONS = (
@@ -31,7 +32,25 @@ class SSLTLSPane(LookupPane):
     )
 
     async def execute(self, action: str) -> None:
-        host = valid_domain(self.field("host"))
+        raw = (self.field("host") or "").strip()
+        if not raw:
+            raise ValidationError("Type a hostname (or, for QUICK CHECK and "
+                                  "OPENSSL HANDSHAKE, an IP address) first.")
+        if action in ("quick", "openssl"):
+            # A certificate check works on an address too: switches, firewalls
+            # and printers are often reached by IP.
+            try:
+                host = valid_host(raw)
+            except ValidationError:
+                raise ValidationError(f"'{raw}' is not a hostname or an IP address.")
+        else:
+            if tls_quick.is_ip(raw.strip("[]")):
+                what = ("SSL Labs grades public hostnames" if action == "labs"
+                        else "Certificate Transparency logs are searched by name")
+                raise ValidationError(
+                    f"{what}, not IP addresses — type a domain. QUICK CHECK and "
+                    "OPENSSL HANDSHAKE work on an IP.")
+            host = valid_domain(raw)
         if action == "certs":
             await self._certs(host)
             return
@@ -96,13 +115,14 @@ class SSLTLSPane(LookupPane):
         )
 
     async def _quick(self, host: str, port: int) -> None:
-        await self.begin(f"Opening TLS connection to {host}:{port}…")
+        where = tls_quick.host_port(host, port)
+        await self.begin(f"Opening TLS connection to {where}…")
         info = await asyncio.to_thread(tls_quick.inspect_certificate, host, port)
         await self.finish()
 
         text, state = tls_quick.expiry_verdict(info)
         rows = [
-            ("Host", f"{host}:{port}"),
+            ("Host", where),
             ("Chain verified", info.get("verified")),
             ("TLS protocol", info.get("protocol")),
             ("Cipher", info.get("cipher")),
@@ -125,7 +145,7 @@ class SSLTLSPane(LookupPane):
                 verdict_line(self.palette, "Certificate", text, state),
                 kv_panel(
                     self.palette,
-                    f"Certificate — {host}:{port}",
+                    f"Certificate — {where}",
                     rows,
                     subtitle="local · python ssl",
                 ),
@@ -154,7 +174,8 @@ class SSLTLSPane(LookupPane):
             await self.push_warning("Verification problem", message)
 
     async def _openssl(self, host: str, port: int) -> None:
-        await self.begin(f"openssl s_client -connect {host}:{port}…")
+        where = tls_quick.host_port(host, port)
+        await self.begin(f"openssl s_client -connect {where}…")
         result = await tls_quick.openssl_probe(host, port)
         subtitle = "local · openssl s_client"
         if result.missing_tool:
@@ -168,7 +189,7 @@ class SSLTLSPane(LookupPane):
         await self.push(
             text_panel(
                 self.palette,
-                f"TLS handshake — {host}:{port}",
+                f"TLS handshake — {where}",
                 result.output or result.error or "No output.",
                 subtitle=subtitle,
             )
