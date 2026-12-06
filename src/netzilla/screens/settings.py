@@ -23,6 +23,9 @@ DISPLAY holds the graphics mode — pixel graphs in terminals that can show
 them, text everywhere else — how netzilla fits this terminal (the image
 protocol, the colours, the block characters: Auto finds the best each
 terminal has) and desktop notifications.
+
+CREDITS opens the list of everything netzilla uses that other people made
+(screens/credits_view.py, from credits.py).
 """
 
 from __future__ import annotations
@@ -89,6 +92,7 @@ class SettingsPane(CollapsibleControls, Vertical):
                 yield Button("TEST KEYS", id="act-test", classes="action")
                 yield Button("SHOW / HIDE KEYS", id="act-reveal", classes="action")
                 yield Button("CLEAR CACHE", id="act-clear", classes="action")
+                yield Button("CREDITS", id="act-credits", classes="action")
             yield Static("", id="settings-feedback", classes="toast-ok")
 
             with Horizontal(classes="settings-columns", id="settings-columns"):
@@ -403,6 +407,8 @@ class SettingsPane(CollapsibleControls, Vertical):
             self._status_panel()
         elif button_id == "act-test":
             self.run_worker(self._test_keys(), exclusive=True, group="settings")
+        elif button_id == "act-credits":
+            self.app.action_show_credits()
 
     # ------------------------------------------------------------ actions
     def _apply_inputs(self) -> None:

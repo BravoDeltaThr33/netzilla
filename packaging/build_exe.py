@@ -75,29 +75,52 @@ if __name__ == "__main__":
 def runtime_distributions(root: str = "netzilla") -> list:
     """`root` and every distribution it needs at run time, as installed in
     this Python: the libraries PyInstaller freezes into netzilla.exe.
-    Requirements that only an extra or another system needs are left out,
-    exactly as pip leaves them out."""
+    Requirements that only another system needs, or an extra nobody asked
+    for, are left out, exactly as pip leaves them out; an extra a
+    requirement does ask for (Textual's markdown-it-py[linkify]) is
+    followed."""
     from importlib import metadata
 
     from packaging.requirements import Requirement
     from packaging.utils import canonicalize_name
 
     found: dict[str, object] = {}
-    queue = [root]
+    walked: dict[str, frozenset] = {}
+    queue: list[tuple[str, frozenset]] = [(root, frozenset())]
     while queue:
-        name = canonicalize_name(queue.pop())
-        if name in found:
+        raw, extras = queue.pop()
+        name = canonicalize_name(raw)
+        if name in walked and extras <= walked[name]:
             continue
         try:
             dist = metadata.distribution(name)
         except metadata.PackageNotFoundError:
             continue
         found[name] = dist
+        walked[name] = walked.get(name, frozenset()) | extras
         for spec in dist.requires or []:
             requirement = Requirement(spec)
-            if requirement.marker is None or requirement.marker.evaluate({"extra": ""}):
-                queue.append(requirement.name)
+            if requirement.marker is None or any(
+                    requirement.marker.evaluate({"extra": extra})
+                    for extra in ("", *sorted(walked[name]))):
+                queue.append((requirement.name, frozenset(requirement.extras)))
     return [found[name] for name in sorted(found)]
+
+
+def credits_text() -> str:
+    """netzilla's credits list (src/netzilla/credits.py), read from the
+    source tree being built rather than from whatever netzilla is installed."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "_netzilla_credits", ROOT / "src" / "netzilla" / "credits.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses look their module up
+    try:
+        spec.loader.exec_module(module)
+        return module.text()
+    finally:
+        sys.modules.pop(spec.name, None)
 
 
 def licence_files(dist) -> list[tuple[str, str]]:
@@ -205,6 +228,12 @@ def third_party_notices(version: str) -> str:
         "",
         "",
         package,
+        "",
+        "",
+        "netzilla's credits",
+        "==================",
+        "",
+        credits_text().rstrip(),
         "",
         "",
         "3. WHAT IS BUILT INTO NETZILLA.EXE",

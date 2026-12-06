@@ -9,7 +9,7 @@ Twenty-one tabs, seventeen dark colour themes, **free and open data sources
 only**, and zero setup to start using most of it. Runs on **Linux, macOS and
 Windows**, in a terminal or in a window of its own (`netzilla.exe` on
 Windows), with pixel graphs wherever the terminal can draw them and clean
-text everywhere else. **Version 4.9.4.**
+text everywhere else. **Version 4.9.5.**
 
 ![LIVE AIR in kitty — every Wi-Fi network graphed live](docs/showcase/live-air.gif)
 
@@ -17,6 +17,15 @@ text everywhere else. **Version 4.9.4.**
 troubleshooting tip, and what changed in each release.
 
 ## What's new in 4.9
+
+**4.9.5** adds a credits list: the data netzilla ships, the online services
+it asks, the libraries it is built on and the tools it runs, each with its
+licence or terms. SETTINGS → CREDITS shows it (or <kbd>Ctrl</kbd>+<kbd>P</kbd>
+"Credits"), `netzilla --credits` prints it, and it is at the end of this
+page. IP LOOKUP credits DB-IP for the network data in IPLogs' answers, as
+DB-IP's CC BY 4.0 licence asks, and NTP DRIFT asks Cloudflare's time service
+by default, because the NTP Pool asks software not to use pool.ntp.org by
+default.
 
 **4.9.4** keeps netzilla within the licences and terms of everything it
 uses. It no longer ships a copy of the URLhaus database, because abuse.ch's
@@ -157,7 +166,7 @@ Then, on any of them:
 
 ```bash
 cd ~/Downloads
-tar -xzf netzilla-4.9.4.tar.gz   # or: git clone https://github.com/BravoDeltaThr33/netzilla
+tar -xzf netzilla-4.9.5.tar.gz   # or: git clone https://github.com/BravoDeltaThr33/netzilla
 cd netzilla
 pipx install .                   # upgrading: pipx install --force . (settings are kept)
 netzilla                         # opens on DASH
@@ -340,7 +349,7 @@ types each in a colour of their own.
 | <kbd>F1</kbd> / <kbd>F2</kbd> | DASH / SETTINGS |
 | <kbd>F3</kbd> | Roll this tab's controls up / down (or ▲ ▼) |
 | <kbd>F4</kbd> | Copy this tab's results as text (clipboard, OSC 52 over SSH, or a file) |
-| <kbd>Ctrl</kbd>+<kbd>P</kbd> | Command palette: any tab, theme, graphics mode, copy, clear cache |
+| <kbd>Ctrl</kbd>+<kbd>P</kbd> | Command palette: any tab, theme, graphics mode, copy, clear cache, credits |
 | <kbd>Ctrl</kbd>+<kbd>R</kbd> | Clear the response cache |
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd> | In a live list (LIVE AIR, BLUETOOTH, BT TRACKERS): pick a row, show only it, step back |
 | <kbd>Q</kbd> | Quit (<kbd>Ctrl</kbd>+<kbd>Q</kbd> anywhere) |
@@ -370,9 +379,10 @@ Labs, crt.sh, RIPEstat, Team Cymru, NVD, CISA KEV, FIRST EPSS, abuse.ch
 macvendors.com, EOSL.ai, endoflife.date, OutageDeck, Cloudflare's speed-test
 endpoints and Have I Been Pwned, plus the local tools. README.txt §6 lists
 each one's limits. Responses are cached in SQLite, so repeat lookups cost no
-quota. Several free tiers (IP-API, VirusTotal's public API, Shodan
-InternetDB, abuse.ch, Qualys SSL Labs, Ookla) are for personal or
-non-commercial use only, so read their terms before using netzilla for work.
+quota. Several free tiers (IP-API, AbuseIPDB's free plans, VirusTotal's
+public API, Shodan InternetDB, abuse.ch, RIPEstat, MAC Vendors, Qualys SSL
+Labs, Ookla) are for personal or non-commercial use only, so read their
+terms before using netzilla for work.
 
 netzilla ships no URLhaus data. With your abuse.ch Auth-Key saved,
 `netzilla --update-urlhaus` downloads your own offline copy, which URLhaus
@@ -387,7 +397,7 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-1170 tests, all offline: recorded or mocked responses, a fake terminal, macOS
+1193 tests, all offline: recorded or mocked responses, a fake terminal, macOS
 and Windows faked with their tools' recorded output and the Windows API
 structures built byte by byte, and fake DNS servers, sockets and Windows
 console. They press every button on every tab and every documented key, in
@@ -404,7 +414,7 @@ exception is CREDS, which only checks *your own* password or address against
 Have I Been Pwned. Nothing on the WIFI tab associates with, deauthenticates or
 attacks anyone's network; DEVICES, PORTS and PACKETS are for networks you run.
 
-## License
+## License and credits
 
 MIT. Some of what netzilla ships and asks has licences of its own:
 `netzilla --licenses` prints them all, and each release carries
@@ -424,6 +434,102 @@ and every library inside it.
 - Hardware lifecycle dates from [EOSL.ai](https://eosl.ai).
 - SSL LABS GRADE uses Qualys SSL Labs under the
   [Qualys SSL Labs Terms of Use](https://www.ssllabs.com/about/terms.html).
+- IP LOOKUP: [IP Geolocation by DB-IP](https://db-ip.com), under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), for the network
+  and organisation in IPLogs' answers.
+
+<details>
+<summary><b>Credits:</b> everything netzilla uses that other people made
+(also SETTINGS → CREDITS in the app, and <code>netzilla --credits</code>)</summary>
+
+netzilla is released under the MIT License, and it is built on other people's work. These are the data, services, libraries and tools it uses, with the licence or terms each comes under. `netzilla --licenses` prints the licence texts.
+
+**Data that comes with netzilla.** Files inside netzilla, used offline.
+
+| Credit | Used for | Licence or terms |
+| --- | --- | --- |
+| [bluetooth-numbers, by Koen Vervloesem](https://github.com/koenvervloesem/bluetooth-numbers) | Bluetooth company and service names (WIFI: BLUETOOTH, BT TRACKERS) | MIT |
+| [Bluetooth Numbers Database, by Nordic Semiconductor](https://github.com/NordicSemiconductor/bluetooth-numbers-database) | the numbers bluetooth-numbers is built on | BSD-3-Clause |
+| [IEEE Registration Authority](https://standards-oui.ieee.org/) | who made a device, from its MAC address (MAC, LAN, WIFI, CAPTURE); netzilla --update-oui downloads a fresh copy | the public MA-L, MA-M and MA-S registries |
+| [JetBrains Mono, by the JetBrains Mono Project Authors](https://github.com/JetBrains/JetBrainsMono) | the font of netzilla's own window and netzilla.exe | SIL Open Font License 1.1 (data/fonts/OFL.txt) |
+
+**Online services.** What you look up goes to these services, each under its own terms. Several free tiers are for personal or non-commercial use only: read their terms before using netzilla for work. netzilla is not affiliated with or endorsed by any of them.
+
+| Credit | Used for | Licence or terms |
+| --- | --- | --- |
+| [abuse.ch](https://abuse.ch/terms-of-use/) | URLhaus, ThreatFox, MalwareBazaar, Feodo Tracker and SSLBL (THREAT); netzilla urlhaus and --update-urlhaus | free Auth-Key; not-for-profit use under abuse.ch's terms; Feodo Tracker and SSLBL are CC0 |
+| [AbuseIPDB](https://www.abuseipdb.com/legal) | abuse reports for an address or a network (IP LOOKUP) | free account; free plans are for non-commercial use |
+| [CISA](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | the Known Exploited Vulnerabilities catalog (THREAT, DISCOVERY) | CC0 |
+| [Cloudflare](https://speed.cloudflare.com) | RUN SPEED TEST (SPEED), DNS over HTTPS (DNS/WHOIS) and the NTP check's time server (DIAG) | free, no account; Cloudflare's terms of use |
+| [crt.sh, by Sectigo](https://crt.sh) | Certificate Transparency search (SSL/TLS, THREAT) | free |
+| [DB-IP](https://db-ip.com) | the network and organisation in IPLogs' answers (IP LOOKUP) | CC BY 4.0: IP Geolocation by DB-IP |
+| [endoflife.date](https://endoflife.date) | software support dates (LIFECYCLE, netzilla software) | MIT |
+| [EOSL.ai](https://eosl.ai) | hardware end-of-sale and end-of-life dates (LIFECYCLE) | credited and linked as EOSL.ai asks; 10 lookups a day without a key |
+| [FIRST](https://www.first.org/epss/) | EPSS exploit-probability scores (THREAT, DISCOVERY) | free |
+| [Google Public DNS](https://developers.google.com/speed/public-dns) | DNS over HTTPS (DNS/WHOIS) | free |
+| [GreyNoise Community](https://www.greynoise.io/terms) | whether an address is scanning the internet (IP LOOKUP) | free account: internal business or non-commercial use |
+| [Have I Been Pwned](https://haveibeenpwned.com) | the breach list and Pwned Passwords (CREDS) | breach data from haveibeenpwned.com, CC BY 4.0 |
+| [IANA](https://www.iana.org) | where a WHOIS lookup starts (DNS/WHOIS) | public |
+| [ip-api.com](https://ip-api.com/docs/legal) | geolocation and your public address (IP LOOKUP, DISCOVERY, FLOW, DASH) | free for non-commercial use, over plain HTTP |
+| [IPLogs](https://iplogs.com/terms) | the VPN, proxy and Tor check (IP LOOKUP) | free, no key |
+| [MAC Vendors](https://macvendors.com/terms-of-service) | a MAC's maker when the IEEE registry has none (MAC) | free up to 1,000 a day; non-commercial use |
+| [NIST National Vulnerability Database](https://nvd.nist.gov) | CVE details (THREAT, DISCOVERY) | This product uses the NVD API but is not endorsed or certified by the NVD. |
+| [Ookla Speedtest](https://www.speedtest.net/about/eula) | OOKLA TEST (SPEED), through Ookla's speedtest CLI or speedtest-cli, if you install one | Ookla's licence: personal, non-commercial use, yours to accept |
+| [OutageDeck](https://outagedeck.com/terms) | live status of cloud and SaaS vendors (STATUS, netzilla status) | free without an account; answers keep their source |
+| [Quad9](https://www.quad9.net) | DNS over HTTPS (DNS/WHOIS) | free |
+| [Qualys SSL Labs](https://www.ssllabs.com/about/terms.html) | SSL LABS GRADE (SSL/TLS) | Qualys SSL Labs Terms of Use: non-commercial, and only sites you have permission to test |
+| [RDAP: rdap.org and the registries it points to](https://rdap.org) | who holds a domain, an address or an AS (DNS/WHOIS, THREAT, DISCOVERY) | each registry's terms |
+| [RIPEstat, by the RIPE NCC](https://stat.ripe.net) | BGP routes, prefixes and AS data (BGP/ASN, DISCOVERY) | free; commercial use needs the RIPE NCC's written permission |
+| [Shodan InternetDB](https://internetdb.shodan.io) | open ports and known CVEs of an address (DISCOVERY) | free for non-commercial use |
+| [Team Cymru](https://www.team-cymru.com/ip-asn-mapping) | IP-to-ASN mapping over DNS (BGP/ASN, DIAG) | free |
+| [VirusTotal](https://www.virustotal.com) | reputation of addresses, domains, URLs and file hashes (IP LOOKUP, DNS/WHOIS, THREAT) | free public API: not for commercial use |
+
+**Libraries.** netzilla is written in Python and built on these libraries. pip installs them beside netzilla; netzilla.exe carries them inside it, with their licence texts in its THIRD-PARTY-NOTICES.txt.
+
+| Credit | Used for | Licence or terms |
+| --- | --- | --- |
+| [Python, by the Python Software Foundation](https://www.python.org) | the language netzilla is written in | PSF License |
+| [Textual, by Textualize](https://github.com/Textualize/textual) | the interface | MIT |
+| [Rich, by Textualize](https://github.com/Textualize/rich) | styled text, panels and tables | MIT |
+| [HTTPX and HTTP Core, by Encode](https://www.python-httpx.org) | every web request | BSD-3-Clause |
+| [h11](https://github.com/python-hyper/h11) | HTTP/1.1 for HTTP Core | MIT |
+| [AnyIO](https://github.com/agronholm/anyio) | networking underneath HTTPX | MIT |
+| [idna](https://github.com/kjd/idna) | international domain names | BSD-3-Clause |
+| [certifi](https://github.com/certifi/python-certifi) | the certificate authorities HTTPS trusts | MPL-2.0 |
+| [Pillow](https://python-pillow.org) | pixel graphs, the banner and the window's text | MIT-CMU |
+| [FreeType, inside Pillow](https://freetype.org) | draws the window's font | FreeType License: portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved. |
+| [bleak](https://github.com/hbldh/bleak) | Bluetooth (WIFI: BLUETOOTH, BT TRACKERS) | MIT |
+| [dbus-fast](https://github.com/bluetooth-devices/dbus-fast) | bleak's way to BlueZ on Linux | MIT |
+| [PyWinRT](https://github.com/pywinrt/pywinrt) | bleak on Windows (winrt-runtime and the winrt-Windows packages) | MIT |
+| [PyObjC](https://github.com/ronaldoussoren/pyobjc) | bleak on macOS (pyobjc-core and the pyobjc-framework packages) | MIT |
+| [markdown-it-py, mdit-py-plugins and mdurl, by Executable Books](https://github.com/executablebooks/markdown-it-py) | Markdown, for Rich and Textual | MIT |
+| [linkify-it-py](https://github.com/tsutsu3/linkify-it-py) | links in Markdown, for Textual | MIT |
+| [Pygments](https://pygments.org) | syntax colours, for Rich and Textual | BSD-2-Clause |
+| [platformdirs](https://github.com/tox-dev/platformdirs) | where Textual keeps its files | MIT |
+| [typing_extensions](https://github.com/python/typing_extensions) | newer typing features on older Pythons | PSF-2.0 |
+| [tomli](https://github.com/hukkin/tomli) | reads config.toml on Python 3.10 | MIT |
+| [exceptiongroup and async-timeout](https://github.com/agronholm/exceptiongroup) | for AnyIO and bleak on Python 3.10 | MIT and Apache-2.0 |
+| [speedtest-cli, if you install it](https://github.com/sivel/speedtest-cli) | OOKLA TEST without Ookla's own CLI | Apache-2.0 |
+| [Tcl/Tk](https://www.tcl-lang.org) | netzilla's own window, through Python's tkinter | Tcl/Tk licence (BSD-style) |
+| [OpenSSL](https://www.openssl.org) | HTTPS, inside Python | Apache-2.0 |
+| [SQLite](https://sqlite.org) | the answer cache, inside Python | public domain |
+| [PyInstaller](https://pyinstaller.org) | builds netzilla.exe; its bootloader is inside it | GPL-2.0 with the bootloader exception |
+
+**Tools it runs, if you have them.** netzilla runs these programs when they are installed. They are not part of netzilla: they come with your system or your package manager, each under its own licence.
+
+| Credit | Used for | Licence or terms |
+| --- | --- | --- |
+| ping, traceroute, tracepath and mtr | reachability and paths (DIAG, DASH) | your system's |
+| dig (BIND) and whois | DNS and WHOIS (DNS/WHOIS, BGP/ASN) | your system's |
+| openssl | OPENSSL HANDSHAKE (SSL/TLS) | your system's |
+| ip, ss, iw, nmcli, arp and arping | interfaces, Wi-Fi and the LAN (INT, WIFI, LAN) | your system's |
+| bluetoothctl (BlueZ) | Bluetooth on Linux (WIFI) | your system's |
+| [tshark (Wireshark) and tcpdump; Npcap on Windows](https://www.wireshark.org) | CAPTURE and FLOW | your system's |
+| snmpget (Net-SNMP) | SNMP polls (LAN) | your system's |
+| iftop, vnstat, bmon and nload | bandwidth views (INT) | your system's |
+| netsh and route; system_profiler and networksetup | the same jobs on Windows and on macOS | your system's |
+
+</details>
 
 netzilla is an independent project and isn't affiliated with, endorsed by,
 or sponsored by any of the data providers it queries. Only scan or enumerate

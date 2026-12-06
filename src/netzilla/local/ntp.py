@@ -17,7 +17,10 @@ import time
 
 # Seconds between the NTP epoch (1900-01-01) and the Unix epoch (1970-01-01).
 NTP_UNIX_DELTA = 2_208_988_800
-DEFAULT_SERVER = "pool.ntp.org"
+# The NTP Pool asks software not to use pool.ntp.org by default (a project
+# that wants it gets a vendor zone of its own: ntppool.org/vendors.html), so
+# the check asks Cloudflare's public time service unless you name a server.
+DEFAULT_SERVER = "time.cloudflare.com"
 
 
 def build_request() -> bytes:

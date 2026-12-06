@@ -25,6 +25,7 @@
                                    (needs your free abuse.ch Auth-Key)
     netzilla --import-urlhaus F    load a URLhaus export you downloaded yourself
     netzilla --licenses            the licences and notices of what netzilla uses
+    netzilla --credits             everything netzilla uses that other people made
 """
 
 from __future__ import annotations
@@ -140,6 +141,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="print netzilla's licence and the notices for the data it ships and "
              "the services it asks, and exit",
     )
+    parser.add_argument(
+        "--credits", action="store_true",
+        help="list the data, services, libraries and tools netzilla uses, with "
+             "the licence or terms of each, and exit",
+    )
     # netzilla no longer bundles API keys, so there is nothing left to ignore.
     # The flag is still accepted, and does nothing, so existing scripts and
     # aliases keep working.
@@ -198,6 +204,11 @@ def _main(argv: list[str] | None = None) -> int:
         from . import notices
 
         sys.stdout.write(notices.text())
+        return 0
+    if args.credits:
+        from . import credits
+
+        sys.stdout.write(credits.text())
         return 0
     if args.terminal:
         return _terminal_report(args)

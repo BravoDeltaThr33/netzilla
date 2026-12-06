@@ -3,8 +3,10 @@ netzilla: third-party notices
 
 netzilla itself is released under the MIT License (the LICENSE file that
 comes with it). It also ships data that other people made, and it asks free
-online services for answers. This file credits them and carries the notices
-their licences ask for. `netzilla --licenses` prints it.
+online services for answers. This file carries the notices their licences
+and terms ask for; netzilla's credits list, which names everything netzilla
+uses, follows it when `netzilla --licenses` prints it. `netzilla --credits`
+prints the credits list alone, and SETTINGS -> CREDITS shows it in the app.
 
 netzilla.exe carries a longer copy of this file, with the licence of every
 library built into the program added at the end: Python itself, Textual,
@@ -140,24 +142,15 @@ Ookla Speedtest (SPEED, OOKLA TEST)
     is yours to accept: netzilla never accepts it on your behalf.
     https://www.speedtest.net/about/eula
 
-Also asked, each under its own terms:
-    AbuseIPDB          https://www.abuseipdb.com
-    CISA KEV           https://www.cisa.gov/known-exploited-vulnerabilities-catalog
-    Cloudflare         speed test (RUN SPEED TEST) and DNS over HTTPS
-    crt.sh             https://crt.sh
-    endoflife.date     https://endoflife.date
-    FIRST EPSS         https://www.first.org/epss/
-    Google Public DNS  DNS over HTTPS, https://dns.google
-    GreyNoise          https://www.greynoise.io
-    ip-api.com         https://ip-api.com (free for non-commercial use)
-    IPLogs             https://iplogs.com
-    MAC Vendors        https://macvendors.com
-    OutageDeck         https://outagedeck.com
-    Quad9              DNS over HTTPS, https://www.quad9.net
-    RDAP               https://rdap.org and the registries it points to
-    RIPEstat           https://stat.ripe.net (RIPE NCC)
-    Shodan InternetDB  https://internetdb.shodan.io
-    VirusTotal         https://www.virustotal.com
+DB-IP (IP LOOKUP, through IPLogs)
+    IPLogs' answers name the network and organisation behind an address
+    from DB-IP's data, which is licensed under the Creative Commons
+    Attribution 4.0 International License. IP Geolocation by DB-IP:
+    https://db-ip.com . IP LOOKUP's anonymisation panel says so wherever it
+    shows them.
+
+Every other service netzilla asks, and every library and tool it uses, is
+in the credits list, with the licence or terms of each.
 
 netzilla is not affiliated with or endorsed by any of these services. Their
 names are used only to say where an answer came from.

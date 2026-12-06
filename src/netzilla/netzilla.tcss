@@ -313,6 +313,36 @@ PasswordPrompt {
     padding-bottom: 1;
 }
 
+/* ------------------------------------------------------------ credits */
+
+/* SETTINGS -> CREDITS (or Ctrl+P "Credits"): the whole list over the tabs. */
+CreditsScreen {
+    align: center middle;
+    background: $background 70%;
+}
+
+.credits-box {
+    width: 96%;
+    max-width: 150;
+    height: 94%;
+    padding: 0 1;
+    background: $panel;
+    border: tall $accent;
+    border-title-color: $primary;
+    border-title-style: bold;
+    border-title-align: left;
+    border-subtitle-color: $secondary;
+    border-subtitle-align: right;
+}
+
+.credits-scroll {
+    height: 1fr;
+}
+
+.credits-actions {
+    margin-top: 1;
+}
+
 /* ---------------------------------------------------------- help card */
 
 /* Instructions for the highlighted tool. Hidden until a button is hovered or

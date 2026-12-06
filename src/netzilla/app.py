@@ -18,6 +18,7 @@ from .themes import DEFAULT_THEME, PALETTES, THEME_NAMES, build_textual_themes, 
 from .screens.bgp_asn import BGPPane
 from .screens.capture import CapturePane
 from .screens.config_review import ConfigPane
+from .screens.credits_view import CreditsScreen
 from .screens.creds import CredsPane
 from .screens.dashboard import DashboardPane
 from .screens.diagnostics import DiagnosticsPane
@@ -470,6 +471,9 @@ class NetzillaApp(App):
                     pass
         for pane in self.query(".results"):
             pane.refresh(layout=True)
+        for screen in self.screen_stack:
+            if isinstance(screen, CreditsScreen):
+                screen.repaint()
         self._refresh_static_graphics()
 
     def _auto_colour_system(self) -> str:
@@ -535,6 +539,9 @@ class NetzillaApp(App):
             pass
         for pane in self.query(".results"):
             pane.refresh(layout=True)
+        for screen in self.screen_stack:
+            if isinstance(screen, CreditsScreen):
+                screen.repaint()
         self._refresh_static_graphics()
         if persist:
             try:
@@ -600,6 +607,11 @@ class NetzillaApp(App):
         self.notify(f"{lines} lines copied — {how}.", title="Copy output",
                     severity="information", timeout=4)
 
+    def action_show_credits(self) -> None:
+        """SETTINGS -> CREDITS, or Ctrl+P "Credits"."""
+        if not isinstance(self.screen, CreditsScreen):
+            self.push_screen(CreditsScreen())
+
     def action_clear_cache(self) -> None:
         removed = self.services.store.clear_cache()
         self.notify(
@@ -657,6 +669,9 @@ class NetzillaApp(App):
                             self.action_toggle_controls)
         yield SystemCommand("Clear cache", "Forget every cached API response (Ctrl+R)",
                             self.action_clear_cache)
+        yield SystemCommand("Credits", "Everything netzilla uses that other people "
+                            "made, and the licence or terms of each",
+                            self.action_show_credits)
         if self.in_window:
             for title, help_text, action in (
                 ("Window: CRT glow and scanlines", "Turn the CRT look on or off", "crt"),

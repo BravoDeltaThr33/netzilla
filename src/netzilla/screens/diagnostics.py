@@ -276,7 +276,8 @@ class DiagnosticsPane(LookupPane):
 
         server = self.field("host") or ntp.DEFAULT_SERVER
         # If the host field holds an IP/host meant for other tools, still allow
-        # an explicit NTP server; default to pool.ntp.org when it looks unset.
+        # an explicit NTP server; default to time.cloudflare.com when it looks
+        # unset (local/ntp.py says why not pool.ntp.org).
         if server in ("1.1.1.1", ""):
             server = ntp.DEFAULT_SERVER
         await self.begin(f"Querying NTP server {server}…")

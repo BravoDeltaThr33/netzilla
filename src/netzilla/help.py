@@ -1108,14 +1108,14 @@ HELP: dict[str, dict[str, ToolHelp]] = {
         ),
         "ntp": H(
             "Type an NTP server in 'Host or IP' (leave 1.1.1.1 or blank for "
-            "pool.ntp.org). Measures this machine's clock offset.",
+            "time.cloudflare.com). Measures this machine's clock offset.",
             uses=(
                 "Kerberos/AD logins fail, TLS 'not yet valid' errors, logs out of order.",
             ),
             targets=(
-                "pool.ntp.org",
                 "time.cloudflare.com",
                 "time.nist.gov",
+                "pool.ntp.org — the NTP Pool, run by volunteers",
                 "time.google.com — note: Google smears leap seconds",
             ),
             note="Needs outbound UDP/123.",

@@ -2,7 +2,9 @@
 
 Endpoint: POST https://iplogs.com/v1/check  (JSON body: {"ip": "..."})
 Auth:     none, no signup
-Limit:    fair use, no enforced rate limit published
+Limit:    2,000 full checks a day per address, up to 60 a minute; past that,
+          answers come from IPLogs' cache (iplogs.com/terms, November 2026)
+Credit:   the network fields come from DB-IP (CC BY 4.0) — DBIP_CREDIT
 """
 
 from __future__ import annotations
@@ -11,6 +13,11 @@ from ..cache import TTL
 from ..services import ApiResult, Services
 
 URL = "https://iplogs.com/v1/check"
+
+# IPLogs' terms: the network fields of an answer (ASN, organisation, country,
+# city) come from DB-IP, under CC BY 4.0, and DB-IP asks for a visible credit
+# with a link wherever they are shown, so the panel that shows them says so.
+DBIP_CREDIT = "IP Geolocation by DB-IP (db-ip.com), CC BY 4.0"
 
 
 async def check(services: Services, ip: str) -> ApiResult:
@@ -50,20 +57,25 @@ def verdict(payload: dict) -> tuple[str, str]:
 
 
 def summarise(payload: dict) -> list[tuple[str, object]]:
-    info = payload.get("ip_info") or {}
+    info = payload.get("ip_info")
+    info = info if isinstance(info, dict) else {}
     try:
         score = float(payload.get("score") or 0)
     except (TypeError, ValueError):
         score = 0.0
-    return [
+    network = f'{info.get("asn") or ""} {info.get("org") or ""}'.strip()
+    rows = [
         ("Verdict", payload.get("verdict")),
         ("Score", f"{score:.2f}"),
         ("Is VPN", bool(payload.get("is_vpn"))),
         ("Connection type", info.get("type")),
         ("VPN provider", info.get("vpn_provider")),
         ("Is proxy", bool(info.get("is_proxy"))),
-        ("ASN / Org", f'{info.get("asn") or ""} {info.get("org") or ""}'.strip()),
+        ("ASN / Org", network),
     ]
+    if network:
+        rows.append(("Network data", DBIP_CREDIT))
+    return rows
 
 
 def matched_signals(payload: dict, limit: int = 12) -> list[tuple[str, str]]:

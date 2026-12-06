@@ -145,28 +145,25 @@ def _build_module():
 
 # ----------------------------------------------------------- version
 def test_version_is_494():
+    """The licence and terms work arrived in 4.9.4; later releases keep it."""
     try:
         import tomllib
     except ModuleNotFoundError:  # Python 3.10
         import tomli as tomllib
 
-    assert __version__ == "4.9.4"
+    assert tuple(int(p) for p in __version__.split(".")[:3]) >= (4, 9, 4), __version__
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert project["project"]["version"] == __version__
 
 
 def test_docs_name_494():
+    """4.9.4's entry stays in the history; test_v495 checks the version the
+    docs are written for now."""
     readme_txt = (ROOT / "README.txt").read_text(encoding="utf-8")
-    assert " netzilla 4.9.4\n" in readme_txt
     assert " 4.9.4 — within the licences and terms of everything it uses." in readme_txt
-    assert "netzilla-4.9.4.tar.gz" in readme_txt
     assert "netzilla-4.9.3.tar.gz" not in readme_txt
-    readme_md = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "Version 4.9.4." in readme_md and "**4.9.4**" in readme_md
-    friend = (ROOT / "INSTALL-FOR-FRIEND.txt").read_text(encoding="utf-8")
-    assert "Installing netzilla 4.9.4" in friend
-    assert "netzilla-4.9.4-friend.tar.gz" in friend
-    assert "4.9.3" not in friend
+    assert "**4.9.4**" in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "4.9.3" not in (ROOT / "INSTALL-FOR-FRIEND.txt").read_text(encoding="utf-8")
 
 
 def test_docs_no_longer_promise_a_bundled_snapshot():

@@ -1,5 +1,5 @@
 ===============================================================================
- netzilla 4.9.4
+ netzilla 4.9.5
  A retro terminal toolkit for network administrators
  Runs on Linux, macOS and Windows, in a terminal or a window of its own
  Free and open data sources only · pixel graphs in kitty, Ghostty,
@@ -31,6 +31,30 @@ openssl, ping, traceroute, mtr) that no API should be replacing.
 -------------------------------------------------------------------------------
  1. WHAT'S NEW
 -------------------------------------------------------------------------------
+
+ 4.9.5 — a credits list for everything netzilla uses.
+
+   netzilla is built on other people's work, and now it says so in one
+   place: the data it ships, the online services it asks, the libraries it
+   is built on and the tools it runs, each with its licence or terms.
+
+   SETTINGS    a new CREDITS button opens the list (Ctrl+P "Credits" does
+               too). Arrows and Page Up/Down scroll it; Esc closes it.
+   Commands    netzilla --credits prints it. netzilla --licenses prints
+               it after the licence texts, and netzilla.exe's
+               THIRD-PARTY-NOTICES.txt carries it too, now with the
+               licence of linkify-it-py, which Textual uses.
+   Docs        section 11 below, and the end of README.md.
+   IP LOOKUP   the anonymisation panel credits DB-IP for the network and
+               organisation in IPLogs' answers, as DB-IP's licence
+               (CC BY 4.0) asks.
+   DIAG        NTP DRIFT asks Cloudflare's time service unless you name a
+               server: the NTP Pool asks software not to use pool.ntp.org
+               by default.
+   Work use    AbuseIPDB's free plans, RIPEstat and MAC Vendors join the
+               free tiers that are for non-commercial use only (section 6).
+     1193 tests (23 new).
+
 
  4.9.4 — within the licences and terms of everything it uses.
 
@@ -1638,7 +1662,7 @@ a terminal (Ctrl+Alt+T opens one on both).
  STEP 4 — Unpack and install netzilla
  ------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.4.tar.gz
+     tar -xzf netzilla-4.9.5.tar.gz
      cd netzilla
      pipx install .
 
@@ -1720,7 +1744,7 @@ Apple Silicon and Intel Macs. Commands go in Terminal.app or iTerm2.
  STEP 3 — Unpack and install netzilla
  -------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.4.tar.gz
+     tar -xzf netzilla-4.9.5.tar.gz
      cd netzilla
      pipx install .
 
@@ -1821,7 +1845,7 @@ same window as netzilla.exe.
  STEP 3 — Unpack and install netzilla
  ------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.4.tar.gz
+     tar -xzf netzilla-4.9.5.tar.gz
      cd netzilla
      pipx install .
 
@@ -1967,10 +1991,10 @@ same window as netzilla.exe.
 
 -------------------------------- 3e. ALL SYSTEMS --------------------------------
 
- UPGRADING FROM AN EARLIER VERSION (any 1.x, 2.x, 3.x or 4.x -> 4.9.4)
+ UPGRADING FROM AN EARLIER VERSION (any 1.x, 2.x, 3.x or 4.x -> 4.9.5)
  ----------------------------------------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.4.tar.gz
+     tar -xzf netzilla-4.9.5.tar.gz
      cd netzilla
      pipx install --force .
      pipx inject netzilla speedtest-cli      # optional; --force wipes it
@@ -2262,9 +2286,12 @@ same window as netzilla.exe.
    netzilla --import-urlhaus FILE    load a URLhaus export you downloaded
                                      (.csv, .json, .zip, or the plain-text
                                      URL list)
-   netzilla --licenses               netzilla's licence, and the notices for
-                                     the data it ships and the services it
-                                     asks
+   netzilla --licenses               netzilla's licence, the notices for the
+                                     data it ships and the services it
+                                     asks, and the credits list
+   netzilla --credits                everything netzilla uses that other
+                                     people made, with each one's licence
+                                     or terms (section 11)
    netzilla --help                   full option list
 
  One-shot mode for scripting (no TUI; add --json to pipe into jq):
@@ -2368,10 +2395,12 @@ same window as netzilla.exe.
  Every source above is free to use. None needs a paid plan, and the keyed
  ones (AbuseIPDB, VirusTotal, GreyNoise, abuse.ch, and optionally NVD) need
  only a free account. Several free tiers are for personal or
- non-commercial use only — IP-API, VirusTotal's public API, Shodan
- InternetDB, abuse.ch, Qualys SSL Labs and Ookla among them — so read their
- terms before using netzilla for work. Section 11 has the credits and
- notices they ask for.
+ non-commercial use only — IP-API, AbuseIPDB's free plans, VirusTotal's
+ public API, Shodan InternetDB, abuse.ch, RIPEstat, MAC Vendors, Qualys SSL
+ Labs and Ookla among them (GreyNoise's free account also allows internal
+ business use) — so read their terms before using netzilla for work.
+ Section 11 lists every source with its terms, and the notices they ask
+ for.
 
  Caveats:
    * IP-API's free tier is HTTP-only (HTTPS is paid). The data is public
@@ -2408,6 +2437,9 @@ same window as netzilla.exe.
      cli.py            argparse entry point, one-shot mode, update/import flags
      notices.py        netzilla --licenses: its licence and the third-party
                        notices
+     credits.py        the credits list: SETTINGS -> CREDITS (shown by
+                       screens/credits_view.py), netzilla --credits,
+                       section 11
      config.py         config.toml, credential schema, env > custom > default
      cache.py          SQLite TTL cache and quota counters
      services.py       async HTTP layer, vendor error parsing, rate headers
@@ -2576,7 +2608,7 @@ same window as netzilla.exe.
      pip install -e ".[dev]"
      pytest -q
 
- 1170 checks, about six minutes, run on Linux: macOS and Windows are tested
+ 1193 checks, about six minutes, run on Linux: macOS and Windows are tested
  by faking them, with their tools' recorded output. One check opens
  netzilla's real window and is skipped where there is no display; GitHub
  runs it on Windows with every build of netzilla.exe. No network calls, no
@@ -3092,13 +3124,319 @@ same window as netzilla.exe.
      Use, https://www.ssllabs.com/about/terms.html
    * URLhaus and the other abuse.ch feeds: https://abuse.ch/terms-of-use/
    * OOKLA TEST: Ookla's licence, https://www.speedtest.net/about/eula
+   * IP LOOKUP: IP Geolocation by DB-IP, https://db-ip.com , under Creative
+     Commons Attribution 4.0 (the network and organisation in IPLogs'
+     answers).
 
-     netzilla --licenses     prints all of it, with the licence texts
+     netzilla --credits      prints the credits list below
+     netzilla --licenses     prints the licence texts, then the credits list
 
  netzilla.exe also holds Python and the libraries netzilla is built on
  (Textual, Rich, httpx, Pillow, bleak and others), each under its own
  licence. Their licence texts are inside it, and in THIRD-PARTY-NOTICES.txt
  beside netzilla.exe on each GitHub release.
+
+
+ CREDITS
+ -------
+ The same list is SETTINGS -> CREDITS in the app.
+
+ netzilla is released under the MIT License, and it is built on other people's
+ work. These are the data, services, libraries and tools it uses, with the
+ licence or terms each comes under. netzilla --licenses prints the licence
+ texts.
+
+
+ DATA THAT COMES WITH NETZILLA
+ -----------------------------
+ Files inside netzilla, used offline.
+
+   bluetooth-numbers, by Koen Vervloesem
+       Bluetooth company and service names (WIFI: BLUETOOTH, BT TRACKERS)
+       MIT
+       https://github.com/koenvervloesem/bluetooth-numbers
+   Bluetooth Numbers Database, by Nordic Semiconductor
+       the numbers bluetooth-numbers is built on
+       BSD-3-Clause
+       https://github.com/NordicSemiconductor/bluetooth-numbers-database
+   IEEE Registration Authority
+       who made a device, from its MAC address (MAC, LAN, WIFI, CAPTURE);
+       netzilla --update-oui downloads a fresh copy
+       the public MA-L, MA-M and MA-S registries
+       https://standards-oui.ieee.org/
+   JetBrains Mono, by the JetBrains Mono Project Authors
+       the font of netzilla's own window and netzilla.exe
+       SIL Open Font License 1.1 (data/fonts/OFL.txt)
+       https://github.com/JetBrains/JetBrainsMono
+
+
+ ONLINE SERVICES
+ ---------------
+ What you look up goes to these services, each under its own terms. Several
+ free tiers are for personal or non-commercial use only: read their terms
+ before using netzilla for work. netzilla is not affiliated with or endorsed
+ by any of them.
+
+   abuse.ch
+       URLhaus, ThreatFox, MalwareBazaar, Feodo Tracker and SSLBL (THREAT);
+       netzilla urlhaus and --update-urlhaus
+       free Auth-Key; not-for-profit use under abuse.ch's terms; Feodo Tracker
+       and SSLBL are CC0
+       https://abuse.ch/terms-of-use/
+   AbuseIPDB
+       abuse reports for an address or a network (IP LOOKUP)
+       free account; free plans are for non-commercial use
+       https://www.abuseipdb.com/legal
+   CISA
+       the Known Exploited Vulnerabilities catalog (THREAT, DISCOVERY)
+       CC0
+       https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+   Cloudflare
+       RUN SPEED TEST (SPEED), DNS over HTTPS (DNS/WHOIS) and the NTP check's
+       time server (DIAG)
+       free, no account; Cloudflare's terms of use
+       https://speed.cloudflare.com
+   crt.sh, by Sectigo
+       Certificate Transparency search (SSL/TLS, THREAT)
+       free
+       https://crt.sh
+   DB-IP
+       the network and organisation in IPLogs' answers (IP LOOKUP)
+       CC BY 4.0: IP Geolocation by DB-IP
+       https://db-ip.com
+   endoflife.date
+       software support dates (LIFECYCLE, netzilla software)
+       MIT
+       https://endoflife.date
+   EOSL.ai
+       hardware end-of-sale and end-of-life dates (LIFECYCLE)
+       credited and linked as EOSL.ai asks; 10 lookups a day without a key
+       https://eosl.ai
+   FIRST
+       EPSS exploit-probability scores (THREAT, DISCOVERY)
+       free
+       https://www.first.org/epss/
+   Google Public DNS
+       DNS over HTTPS (DNS/WHOIS)
+       free
+       https://developers.google.com/speed/public-dns
+   GreyNoise Community
+       whether an address is scanning the internet (IP LOOKUP)
+       free account: internal business or non-commercial use
+       https://www.greynoise.io/terms
+   Have I Been Pwned
+       the breach list and Pwned Passwords (CREDS)
+       breach data from haveibeenpwned.com, CC BY 4.0
+       https://haveibeenpwned.com
+   IANA
+       where a WHOIS lookup starts (DNS/WHOIS)
+       public
+       https://www.iana.org
+   ip-api.com
+       geolocation and your public address (IP LOOKUP, DISCOVERY, FLOW, DASH)
+       free for non-commercial use, over plain HTTP
+       https://ip-api.com/docs/legal
+   IPLogs
+       the VPN, proxy and Tor check (IP LOOKUP)
+       free, no key
+       https://iplogs.com/terms
+   MAC Vendors
+       a MAC's maker when the IEEE registry has none (MAC)
+       free up to 1,000 a day; non-commercial use
+       https://macvendors.com/terms-of-service
+   NIST National Vulnerability Database
+       CVE details (THREAT, DISCOVERY)
+       This product uses the NVD API but is not endorsed or certified by the
+       NVD.
+       https://nvd.nist.gov
+   Ookla Speedtest
+       OOKLA TEST (SPEED), through Ookla's speedtest CLI or speedtest-cli, if
+       you install one
+       Ookla's licence: personal, non-commercial use, yours to accept
+       https://www.speedtest.net/about/eula
+   OutageDeck
+       live status of cloud and SaaS vendors (STATUS, netzilla status)
+       free without an account; answers keep their source
+       https://outagedeck.com/terms
+   Quad9
+       DNS over HTTPS (DNS/WHOIS)
+       free
+       https://www.quad9.net
+   Qualys SSL Labs
+       SSL LABS GRADE (SSL/TLS)
+       Qualys SSL Labs Terms of Use: non-commercial, and only sites you have
+       permission to test
+       https://www.ssllabs.com/about/terms.html
+   RDAP: rdap.org and the registries it points to
+       who holds a domain, an address or an AS (DNS/WHOIS, THREAT, DISCOVERY)
+       each registry's terms
+       https://rdap.org
+   RIPEstat, by the RIPE NCC
+       BGP routes, prefixes and AS data (BGP/ASN, DISCOVERY)
+       free; commercial use needs the RIPE NCC's written permission
+       https://stat.ripe.net
+   Shodan InternetDB
+       open ports and known CVEs of an address (DISCOVERY)
+       free for non-commercial use
+       https://internetdb.shodan.io
+   Team Cymru
+       IP-to-ASN mapping over DNS (BGP/ASN, DIAG)
+       free
+       https://www.team-cymru.com/ip-asn-mapping
+   VirusTotal
+       reputation of addresses, domains, URLs and file hashes (IP LOOKUP,
+       DNS/WHOIS, THREAT)
+       free public API: not for commercial use
+       https://www.virustotal.com
+
+
+ LIBRARIES
+ ---------
+ netzilla is written in Python and built on these libraries. pip installs them
+ beside netzilla; netzilla.exe carries them inside it, with their licence
+ texts in its THIRD-PARTY-NOTICES.txt.
+
+   Python, by the Python Software Foundation
+       the language netzilla is written in
+       PSF License
+       https://www.python.org
+   Textual, by Textualize
+       the interface
+       MIT
+       https://github.com/Textualize/textual
+   Rich, by Textualize
+       styled text, panels and tables
+       MIT
+       https://github.com/Textualize/rich
+   HTTPX and HTTP Core, by Encode
+       every web request
+       BSD-3-Clause
+       https://www.python-httpx.org
+   h11
+       HTTP/1.1 for HTTP Core
+       MIT
+       https://github.com/python-hyper/h11
+   AnyIO
+       networking underneath HTTPX
+       MIT
+       https://github.com/agronholm/anyio
+   idna
+       international domain names
+       BSD-3-Clause
+       https://github.com/kjd/idna
+   certifi
+       the certificate authorities HTTPS trusts
+       MPL-2.0
+       https://github.com/certifi/python-certifi
+   Pillow
+       pixel graphs, the banner and the window's text
+       MIT-CMU
+       https://python-pillow.org
+   FreeType, inside Pillow
+       draws the window's font
+       FreeType License: portions of this software are copyright © The
+       FreeType Project (www.freetype.org). All rights reserved.
+       https://freetype.org
+   bleak
+       Bluetooth (WIFI: BLUETOOTH, BT TRACKERS)
+       MIT
+       https://github.com/hbldh/bleak
+   dbus-fast
+       bleak's way to BlueZ on Linux
+       MIT
+       https://github.com/bluetooth-devices/dbus-fast
+   PyWinRT
+       bleak on Windows (winrt-runtime and the winrt-Windows packages)
+       MIT
+       https://github.com/pywinrt/pywinrt
+   PyObjC
+       bleak on macOS (pyobjc-core and the pyobjc-framework packages)
+       MIT
+       https://github.com/ronaldoussoren/pyobjc
+   markdown-it-py, mdit-py-plugins and mdurl, by Executable Books
+       Markdown, for Rich and Textual
+       MIT
+       https://github.com/executablebooks/markdown-it-py
+   linkify-it-py
+       links in Markdown, for Textual
+       MIT
+       https://github.com/tsutsu3/linkify-it-py
+   Pygments
+       syntax colours, for Rich and Textual
+       BSD-2-Clause
+       https://pygments.org
+   platformdirs
+       where Textual keeps its files
+       MIT
+       https://github.com/tox-dev/platformdirs
+   typing_extensions
+       newer typing features on older Pythons
+       PSF-2.0
+       https://github.com/python/typing_extensions
+   tomli
+       reads config.toml on Python 3.10
+       MIT
+       https://github.com/hukkin/tomli
+   exceptiongroup and async-timeout
+       for AnyIO and bleak on Python 3.10
+       MIT and Apache-2.0
+       https://github.com/agronholm/exceptiongroup
+   speedtest-cli, if you install it
+       OOKLA TEST without Ookla's own CLI
+       Apache-2.0
+       https://github.com/sivel/speedtest-cli
+   Tcl/Tk
+       netzilla's own window, through Python's tkinter
+       Tcl/Tk licence (BSD-style)
+       https://www.tcl-lang.org
+   OpenSSL
+       HTTPS, inside Python
+       Apache-2.0
+       https://www.openssl.org
+   SQLite
+       the answer cache, inside Python
+       public domain
+       https://sqlite.org
+   PyInstaller
+       builds netzilla.exe; its bootloader is inside it
+       GPL-2.0 with the bootloader exception
+       https://pyinstaller.org
+
+
+ TOOLS IT RUNS, IF YOU HAVE THEM
+ -------------------------------
+ netzilla runs these programs when they are installed. They are not part of
+ netzilla: they come with your system or your package manager, each under its
+ own licence.
+
+   ping, traceroute, tracepath and mtr
+       reachability and paths (DIAG, DASH)
+       your system's
+   dig (BIND) and whois
+       DNS and WHOIS (DNS/WHOIS, BGP/ASN)
+       your system's
+   openssl
+       OPENSSL HANDSHAKE (SSL/TLS)
+       your system's
+   ip, ss, iw, nmcli, arp and arping
+       interfaces, Wi-Fi and the LAN (INT, WIFI, LAN)
+       your system's
+   bluetoothctl (BlueZ)
+       Bluetooth on Linux (WIFI)
+       your system's
+   tshark (Wireshark) and tcpdump; Npcap on Windows
+       CAPTURE and FLOW
+       your system's
+       https://www.wireshark.org
+   snmpget (Net-SNMP)
+       SNMP polls (LAN)
+       your system's
+   iftop, vnstat, bmon and nload
+       bandwidth views (INT)
+       your system's
+   netsh and route; system_profiler and networksetup
+       the same jobs on Windows and on macOS
+       your system's
 
 
 ===============================================================================

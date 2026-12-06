@@ -1,11 +1,12 @@
 """netzilla's licence and the third-party notices (`netzilla --licenses`).
 
-data/THIRD-PARTY-NOTICES.txt credits the data netzilla ships (Bluetooth
-numbers, the IEEE OUI registry, the window's font) and the online services
-it asks, with the notices their licences and terms ask for. netzilla.exe
-carries a longer copy, made when the .exe is built (packaging/build_exe.py),
-that adds the licence of every library frozen into it: Python, Textual,
-Rich, httpx, Pillow and the rest.
+data/THIRD-PARTY-NOTICES.txt carries the notices that the data netzilla
+ships (Bluetooth numbers, the IEEE OUI registry, the window's font) and the
+online services it asks want shown; the credits list (credits.py) follows
+it, naming everything netzilla uses. netzilla.exe carries a longer copy,
+made when the .exe is built (packaging/build_exe.py), that adds the licence
+of every library frozen into it: Python, Textual, Rich, httpx, Pillow and
+the rest.
 """
 
 from __future__ import annotations
@@ -55,8 +56,12 @@ def text() -> str:
         notices = NOTICES.read_text(encoding="utf-8").strip()
     except OSError:
         notices = f"({FILENAME} is missing from this installation.)"
+    from . import credits
+
     heading = "netzilla's licence"
-    return f"{heading}\n{'=' * len(heading)}\n\n{licence()}\n\n\n{notices}\n"
+    listing = "netzilla's credits"
+    return (f"{heading}\n{'=' * len(heading)}\n\n{licence()}\n\n\n{notices}\n\n\n"
+            f"{listing}\n{'=' * len(listing)}\n\n{credits.text()}")
 
 
 __all__ = ["FILENAME", "NOTICES", "bundled", "licence", "text"]
