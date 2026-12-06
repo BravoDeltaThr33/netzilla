@@ -186,34 +186,32 @@ def _fake_cymru(monkeypatch, calls=None):
 
 # ----------------------------------------------------------- version
 def test_version_is_496():
+    """Work mode arrived in 4.9.6; later releases keep it."""
     try:
         import tomllib
     except ModuleNotFoundError:  # Python 3.10
         import tomli as tomllib
 
-    assert __version__ == "4.9.6"
+    assert tuple(int(p) for p in __version__.split(".")[:3]) >= (4, 9, 6), __version__
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert project["project"]["version"] == __version__
 
 
 def test_docs_name_496():
+    """4.9.6's entry stays in the history; test_v497 checks the version the
+    docs are written for now."""
     readme_txt = (ROOT / "README.txt").read_text(encoding="utf-8")
-    assert " netzilla 4.9.6\n" in readme_txt
     assert " 4.9.6 — work mode, a question before VirusTotal, URLhaus step by step," in readme_txt
-    assert readme_txt.count("tar -xzf netzilla-4.9.6.tar.gz") == 4
     assert "netzilla-4.9.5.tar.gz" not in readme_txt
-    assert "(any 1.x, 2.x, 3.x or 4.x -> 4.9.6)" in readme_txt
     readme_md = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "Version 4.9.6." in readme_md and "**4.9.6**" in readme_md
-    assert "netzilla-4.9.6.tar.gz" in readme_md
+    assert "**4.9.6**" in readme_md
     friend = (ROOT / "INSTALL-FOR-FRIEND.txt").read_text(encoding="utf-8")
-    assert "Installing netzilla 4.9.6" in friend
-    assert friend.count("netzilla-4.9.6-friend.tar.gz") == 4
     assert "4.9.5" not in friend
     assert "work mode on SETTINGS (F2)" in _flat(friend)
 
 
 def test_docs_test_counts_agree():
+    """4.9.6's entry keeps its own count; test_v497 checks today's total."""
     readme_txt = (ROOT / "README.txt").read_text(encoding="utf-8")
     readme_md = (ROOT / "README.md").read_text(encoding="utf-8")
     this = _section(readme_txt, " 4.9.6 — ", " 4.9.5 — ")
@@ -222,8 +220,6 @@ def test_docs_test_counts_agree():
     total, new = entry.groups()
     assert int(new) == len(re.findall(r"^def test_", pathlib.Path(__file__).read_text(
         encoding="utf-8"), flags=re.M))
-    assert f" {total} checks, about six minutes," in readme_txt
-    assert f"\n{total} tests, all offline:" in readme_md
     assert "@@" not in readme_txt and "@@" not in readme_md
 
 

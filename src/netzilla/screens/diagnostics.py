@@ -52,7 +52,7 @@ class DiagnosticsPane(LookupPane):
             result = await netdiag.ping(host, count)
             await self.finish()
             if result.missing_tool:
-                await self._missing("ping", "iputils-ping")
+                await self._missing("ping")
                 return
             stats = netdiag.parse_ping(result.output)
             if stats:
@@ -102,7 +102,7 @@ class DiagnosticsPane(LookupPane):
             result = await netdiag.mtr(host)
             await self.finish()
             if result.missing_tool:
-                await self._missing("mtr", "mtr-tiny")
+                await self._missing("mtr")
                 return
             await self.push(
                 text_panel(
@@ -133,7 +133,7 @@ class DiagnosticsPane(LookupPane):
         result = await netdiag.traceroute(host)
         if result.missing_tool:
             await self.finish()
-            await self._missing("traceroute", "traceroute")
+            await self._missing("traceroute")
             return
         hops = netdiag.parse_traceroute(result.output)
 
@@ -253,7 +253,7 @@ class DiagnosticsPane(LookupPane):
             result = await mtu.discover(host, progress=self.progress)
         except FileNotFoundError:
             await self.finish()
-            await self._missing("ping", "iputils-ping")
+            await self._missing("ping")
             return
         await self.finish()
         text, state = mtu.verdict(result)
@@ -328,12 +328,7 @@ class DiagnosticsPane(LookupPane):
                 )
             )
         elif missing:
-            packages = {
-                "ping": "iputils-ping", "traceroute": "traceroute",
-                "tracepath": "iputils-tracepath", "mtr": "mtr-tiny",
-                "dig": "dnsutils", "whois": "whois", "openssl": "openssl",
-            }
-            wanted = sorted({packages.get(t, t) for t in missing})
+            wanted = sorted({hostos.PACKAGES.get(t, (t,))[0] or t for t in missing})
             await self.push(
                 text_panel(
                     self.palette,
@@ -352,9 +347,5 @@ class DiagnosticsPane(LookupPane):
             raise ValidationError(f"{label} must be between {low} and {high}.")
         return value
 
-    async def _missing(self, tool: str, package: str) -> None:
-        await self.push_error(
-            f"{tool} not installed",
-            f"Install it with:\n    sudo apt install {package}" if hostos.is_linux()
-            else hostos.missing_tool_text(tool),
-        )
+    async def _missing(self, tool: str) -> None:
+        await self.push_error(f"{tool} not installed", hostos.missing_tool_text(tool))

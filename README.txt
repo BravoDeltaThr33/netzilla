@@ -1,5 +1,5 @@
 ===============================================================================
- netzilla 4.9.6
+ netzilla 4.9.7
  A retro terminal toolkit for network administrators
  Runs on Linux, macOS and Windows, in a terminal or a window of its own
  Free and open data sources only · pixel graphs in kitty, Ghostty,
@@ -31,6 +31,32 @@ openssl, ping, traceroute, mtr) that no API should be replacing.
 -------------------------------------------------------------------------------
  1. WHAT'S NEW
 -------------------------------------------------------------------------------
+
+ 4.9.7 — every program netzilla runs, in the install steps.
+
+   Linux       section 3a, README.md and INSTALL-FOR-FRIEND.txt install
+               every program netzilla runs in one apt command, and 3a and
+               README.md say what each one is for. New in the list:
+               iputils-tracepath, iputils-arping (DUP-IP WATCH), snmp
+               (SNMP POLL), iw (in README.txt too), xclip (F4 in Tilix and
+               other VTE terminals) and python3-tk (--window), with tshark,
+               tcpdump, iftop, vnstat and bmon in the same command.
+   Names       dig's package is bind9-dnsutils ("dnsutils" is only a
+               transitional package now), and arping's is iputils-arping,
+               which works without root where the package called "arping"
+               needs it. DIAG, DNS/WHOIS and LAN name them that way too,
+               and DUP-IP WATCH says how to add arping when it has none.
+   macOS       arping and python-tk beside iftop, vnstat and bmon.
+   GitHub      README.md installs with git clone. A release's "Source
+               code" archive unpacks to netzilla-X.Y.Z/, not netzilla/,
+               and the steps say so.
+   Licences    Ookla's Speedtest CLI comes from Ookla's own page, its
+               licence (personal, non-commercial use) is yours to accept,
+               and netzilla ships none of it. Npcap's free licence covers
+               up to five computers, and the Windows steps say so. The
+               credits name the clipboard tools F4 uses.
+     1249 tests (19 new).
+
 
  4.9.6 — work mode, a question before VirusTotal, URLhaus step by step,
          and a new skyline.
@@ -1649,37 +1675,67 @@ a terminal (Ctrl+Alt+T opens one on both).
      sudo apt install python3 python3-venv python3-pip
 
 
- STEP 2 — Install the local command-line tools netzilla wraps
- ------------------------------------------------------------
+ STEP 2 — Install the programs netzilla runs
+ -------------------------------------------
+ netzilla does its local work with the standard Linux network tools. This
+ installs every one it uses (apt skips the ones you already have):
+
      sudo apt update
-     sudo apt install dnsutils whois openssl iputils-ping traceroute mtr-tiny
+     sudo apt install bind9-dnsutils whois openssl iputils-ping \
+         iputils-tracepath traceroute mtr-tiny iputils-arping snmp iw \
+         bluez rfkill tshark tcpdump iftop vnstat bmon xclip python3-tk
 
- For WIFI → BLUETOOTH and BT TRACKERS (Mint and Ubuntu desktops already
- have these; netzilla installs the bleak library itself):
+ Partway through, the tshark install asks "Should non-superusers be able
+ to capture packets?" — answer YES. Then three one-time settings:
 
-     sudo apt install bluez rfkill
-     sudo systemctl enable --now bluetooth
+     sudo usermod -aG wireshark $USER            # capture without sudo
+     sudo systemctl enable --now vnstat          # vnstat's collector
+     sudo systemctl enable --now bluetooth       # if Bluetooth is off
 
- Optional, for the INT tab's iftop/vnstat/bmon actions (LIVE RATES and the
- interface list work without them):
+ and log out and back in, so the wireshark group applies. Said no to
+ tshark's question? sudo dpkg-reconfigure wireshark-common asks again.
 
-     sudo apt install -y iftop vnstat bmon
-     sudo systemctl enable --now vnstat        # vnstat needs its collector
+ What each one is for:
 
- Optional, for the CAPTURE tab:
+   bind9-dnsutils     dig: DNS/WHOIS asks the DNS server you name with it
+                      (without dig, Cloudflare over HTTPS answers), and so
+                      do the Team Cymru AS lookups: DIAG -> TRACEROUTE
+                      +ASN, and BGP/ASN, DISCOVERY and FLOW in work mode
+   whois              DNS/WHOIS -> WHOIS (without it netzilla asks the
+                      WHOIS servers itself)
+   openssl            SSL/TLS -> OPENSSL HANDSHAKE's full report
+   iputils-ping       DIAG -> PING and PATH MTU, LAN -> SWEEP, WIFI ->
+                      DEVICES
+   traceroute         DIAG -> TRACEROUTE +ASN, and iputils-tracepath when
+   iputils-tracepath  there is no traceroute
+   mtr-tiny           DIAG -> MTR REPORT
+   iputils-arping     LAN -> DUP-IP WATCH's active ARP checks, with no
+                      root (it takes the place of the package called
+                      "arping", which needs root)
+   snmp               LAN -> SNMP POLL (snmpget and snmpbulkwalk)
+   iw                 WIFI: exact dBm, LINK HEALTH and DEEP SCAN (a scan
+                      needs root, or the one-time fix WIFI -> TOOL CHECK
+                      shows)
+   bluez, rfkill      WIFI -> BLUETOOTH and BT TRACKERS
+   tshark, tcpdump    CAPTURE and WIFI -> PACKETS
+   iftop, vnstat,     INT -> IFTOP SNAPSHOT, VNSTAT REPORT and BMON
+   bmon               SNAPSHOT (iftop needs root, or the one-time setcap
+                      INT shows)
+   xclip              F4 copies a tab's results to the clipboard with it;
+                      in Tilix and other VTE terminals there is no other
+                      way (on a Wayland desktop: wl-clipboard)
+   python3-tk         netzilla --window, netzilla in a window of its own
 
-     sudo apt install -y tshark tcpdump
+ Every Mint and Ubuntu desktop already has the rest: NetworkManager (nmcli,
+ for WIFI -> SCAN and LIVE AIR), iproute2 (ip and ss: INT, LAN and FLOW),
+ libcap2-bin and pkexec (CAPTURE -> FIX PERMISSIONS).
 
- The tshark installer asks "Should non-superusers be able to capture
- packets?" — answer YES, then add yourself to the group it creates and log
- out and back in, and capturing never needs sudo:
+ netzilla degrades gracefully if any are missing: only the action that
+ needs it stops, and the tab names the apt package that brings it back.
+ DIAG -> TOOL CHECK, WIFI -> TOOL CHECK and CAPTURE -> TOOL CHECK show
+ what is present.
 
-     sudo usermod -aG wireshark $USER
-
- Already said no? Undo it with:  sudo dpkg-reconfigure wireshark-common
-
- netzilla degrades gracefully if any are missing — the tab tells you exactly
- which apt package to install. DIAG -> TOOL CHECK shows what is present.
+ Only capture, scan or sweep networks you own or are allowed to test.
 
 
  STEP 3 — Install pipx
@@ -1698,7 +1754,7 @@ a terminal (Ctrl+Alt+T opens one on both).
  STEP 4 — Unpack and install netzilla
  ------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.6.tar.gz
+     tar -xzf netzilla-4.9.7.tar.gz
      cd netzilla
      pipx install .
 
@@ -1707,11 +1763,30 @@ a terminal (Ctrl+Alt+T opens one on both).
  running `pipx install .` in `somewhere` fails with "Directory is not
  installable" — pyproject.toml is one level further down.
 
+ From GitHub instead? Clone it (sudo apt install git first):
+
+     git clone https://github.com/BravoDeltaThr33/netzilla
+     cd netzilla
+     pipx install .
+
+ or take a release's "Source code (tar.gz)", which unpacks to
+ netzilla-X.Y.Z/ rather than netzilla/: cd into that one.
+
  pipx fetches everything netzilla needs, Pillow (for the pixel graphs)
  included. The speed test is built in; only SPEED's optional OOKLA TEST
- needs an extra package:
+ needs more: Ookla's own Speedtest CLI, from Ookla's page
+
+     https://www.speedtest.net/apps/cli
+
+ (its Linux download needs no repository: unpack it and move the speedtest
+ program in it to ~/.local/bin), or the unofficial client:
 
      pipx inject netzilla speedtest-cli         # optional
+
+ Ookla's licence is for personal, non-commercial use, and it is yours to
+ accept: run  speedtest  once in a terminal, read it and type YES. netzilla
+ never accepts it for you, ships none of Ookla's software, and leaves
+ OOKLA TEST off in work mode.
 
 
  STEP 5 — Run it
@@ -1751,22 +1826,29 @@ Apple Silicon and Intel Macs. Commands go in Terminal.app or iTerm2.
  If Homebrew is already installed, skip to Step 2.
 
 
- STEP 2 — Install Python, pipx, and the one extra tool netzilla wraps
- --------------------------------------------------------------------
+ STEP 2 — Install Python, pipx, and the tools macOS doesn't have
+ ---------------------------------------------------------------
      brew install python pipx mtr
      pipx ensurepath
 
  Close and reopen your terminal so the PATH change takes effect.
 
  macOS already ships dig, whois, traceroute, ping, openssl, tcpdump and the
- Net-SNMP tools (for SNMP POLL), so only mtr (for MTR REPORT) needs
- installing. DIAG -> TOOL CHECK confirms what is present after install.
+ Net-SNMP tools (for SNMP POLL), so mtr (for MTR REPORT) is the one tool
+ every Mac needs. DIAG -> TOOL CHECK confirms what is present after install.
 
- Optional, for the INT tab's iftop/vnstat/bmon actions (LIVE RATES and the
- interface list work without them):
+ For the rest of netzilla's actions:
 
-     brew install iftop vnstat bmon
+     brew install arping iftop vnstat bmon python-tk
      sudo brew services start vnstat         # vnstat needs its collector
+
+   arping       LAN -> DUP-IP WATCH's active ARP checks (without it, or
+                without the right to send ARP, netzilla watches the ARP
+                table instead)
+   iftop, vnstat, bmon
+                INT -> IFTOP SNAPSHOT, VNSTAT REPORT and BMON SNAPSHOT
+                (LIVE RATES and the interface list need none of them)
+   python-tk    netzilla --window (Homebrew's Python leaves tkinter out)
 
  Optional, for the CAPTURE tab and WIFI -> PACKETS: Wireshark. It brings
  ChmodBPF, which lets your account capture packets (and run iftop) with no
@@ -1780,11 +1862,18 @@ Apple Silicon and Intel Macs. Commands go in Terminal.app or iTerm2.
  STEP 3 — Unpack and install netzilla
  -------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.6.tar.gz
+     tar -xzf netzilla-4.9.7.tar.gz
      cd netzilla
      pipx install .
 
+ From GitHub, as in 3a STEP 4: git clone, or a release's "Source code",
+ which unpacks to netzilla-X.Y.Z/.
+
  Optional, for SPEED's OOKLA TEST only (RUN SPEED TEST is built in):
+ Ookla's own Speedtest CLI, with the macOS steps on Ookla's page
+ https://www.speedtest.net/apps/cli (its licence is for personal,
+ non-commercial use and yours to accept: run  speedtest  once and type
+ YES), or the unofficial client:
 
      pipx inject netzilla speedtest-cli
 
@@ -1881,12 +1970,14 @@ same window as netzilla.exe.
  STEP 3 — Unpack and install netzilla
  ------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.6.tar.gz
+     tar -xzf netzilla-4.9.7.tar.gz
      cd netzilla
      pipx install .
 
  tar comes with Windows 10 and 11. pipx fetches everything netzilla needs,
- the Bluetooth library for Windows included.
+ the Bluetooth library for Windows included. From GitHub: a release's
+ "Source code" unpacks to netzilla-X.Y.Z (cd into that), or clone it as in
+ 3a STEP 4 after  winget install Git.Git .
 
 
  STEP 4 — Run it
@@ -1908,7 +1999,7 @@ same window as netzilla.exe.
 
  Nothing else is needed: netzilla uses Windows' own ping, tracert,
  pathping, arp and netsh, reads the network straight from Windows, and
- brings its own WHOIS client and DNS-over-HTTPS. Two optional extras:
+ brings its own WHOIS client and DNS-over-HTTPS. Three optional extras:
 
    openssl, for SSL/TLS -> OPENSSL HANDSHAKE's full report (without it
    the handshake is done by Python's own TLS):
@@ -1918,8 +2009,17 @@ same window as netzilla.exe.
    Wireshark, for the CAPTURE tab and WIFI -> PACKETS. It needs Npcap, the
    capture driver, which winget's install leaves out: get it from
    https://npcap.com (or run Wireshark's own installer and tick Npcap).
+   Npcap's free licence covers up to five computers; more than that, at
+   work say, needs Npcap OEM (npcap.com/oem).
 
      winget install WiresharkFoundation.Wireshark
+
+   Ookla's Speedtest CLI, for SPEED -> OOKLA TEST (RUN SPEED TEST needs
+   nothing): the Windows download on https://www.speedtest.net/apps/cli.
+   Unpack it and move speedtest.exe to %USERPROFILE%\.local\bin, the
+   folder pipx put on your PATH. Its licence is for personal,
+   non-commercial use and yours to accept: run  speedtest  once and type
+   YES. (Or the unofficial client: pipx inject netzilla speedtest-cli.)
 
  Under WSL, netzilla is the Linux version and sees WSL's own virtual
  network, not Windows' Wi-Fi and adapters: install it on Windows itself,
@@ -2027,10 +2127,10 @@ same window as netzilla.exe.
 
 -------------------------------- 3e. ALL SYSTEMS --------------------------------
 
- UPGRADING FROM AN EARLIER VERSION (any 1.x, 2.x, 3.x or 4.x -> 4.9.6)
+ UPGRADING FROM AN EARLIER VERSION (any 1.x, 2.x, 3.x or 4.x -> 4.9.7)
  ----------------------------------------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.6.tar.gz
+     tar -xzf netzilla-4.9.7.tar.gz
      cd netzilla
      pipx install --force .
      pipx inject netzilla speedtest-cli      # optional; --force wipes it
@@ -2704,7 +2804,7 @@ same window as netzilla.exe.
      pip install -e ".[dev]"
      pytest -q
 
- 1230 checks, about six minutes, run on Linux: macOS and Windows are tested
+ 1249 checks, about six minutes, run on Linux: macOS and Windows are tested
  by faking them, with their tools' recorded output. One check opens
  netzilla's real window and is skipped where there is no display; GitHub
  runs it on Windows with every build of netzilla.exe. No network calls, no
@@ -3119,7 +3219,7 @@ same window as netzilla.exe.
      RIPEstat was slow or down. The prefix and origin AS came from Team
      Cymru over DNS instead, which is accurate but has no RPKI, neighbour or
      prefix-list data. Try again in a few minutes for the full RIPE view.
-     The fallback needs 'dig' (sudo apt install dnsutils).
+     The fallback needs 'dig' (sudo apt install bind9-dnsutils).
 
  TYPOSQUAT SEARCH finds nothing or everything
      Nothing: good news, or outbound DNS is blocked on this network.
@@ -3154,8 +3254,8 @@ same window as netzilla.exe.
      4. "HTTP Error 403: Forbidden" means Ookla refused the unofficial
         speedtest-cli client. Install Ookla's official CLI and netzilla
         switches to it on its own:
-            https://www.speedtest.net/apps/cli   (Ubuntu/Debian instructions
-            work on Linux Mint)
+            https://www.speedtest.net/apps/cli   (on Linux Mint, its Linux
+            download: put the speedtest program in ~/.local/bin; 3a STEP 4)
      5. "Ookla's licence first": Ookla's CLI asks you to accept its licence
         (personal, non-commercial use) before its first test, and netzilla
         doesn't accept it for you. Run it once in a terminal, read the
@@ -3533,11 +3633,14 @@ same window as netzilla.exe.
        CAPTURE and FLOW
        your system's
        https://www.wireshark.org
-   snmpget (Net-SNMP)
+   snmpget and snmpbulkwalk (Net-SNMP)
        SNMP polls (LAN)
        your system's
-   iftop, vnstat, bmon and nload
+   iftop, vnstat and bmon
        bandwidth views (INT)
+       your system's
+   xclip, xsel and wl-copy; pbcopy and clip.exe
+       F4's copy to the clipboard
        your system's
    netsh and route; system_profiler and networksetup
        the same jobs on Windows and on macOS

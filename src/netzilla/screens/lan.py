@@ -323,11 +323,14 @@ class LANPane(LookupPane):
         await self.finish()
         text, state = arpwatch.verdict(result)
         await self.push(verdict_line(self.palette, "ARP", text, state))
+        method = result["method"]
+        if "arping" not in method and hostos.available_here("arping"):
+            method += f" · {hostos.install_hint('arping')} adds active ARP checks"
         await self.push(
             kv_panel(
                 self.palette, f"ARP observation — {ip}",
                 [
-                    ("Method", result["method"]),
+                    ("Method", method),
                     ("Rounds", result["rounds"]),
                     ("MACs seen", result["macs"] or "none"),
                     ("Conflict", result["conflict"]),

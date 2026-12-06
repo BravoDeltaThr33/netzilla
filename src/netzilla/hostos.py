@@ -136,7 +136,13 @@ BUILT_IN = ""        # ships with the system: nothing to install
 # How to get each tool: the package (Linux, apt), the formula or cask (macOS,
 # Homebrew) and the winget id (Windows). BUILT_IN means it comes with the
 # system; None means the tool does not exist there, and the note in UNAVAILABLE
-# says what netzilla does instead.
+# says what netzilla does instead. The install steps in README.txt (3a-3c),
+# README.md and INSTALL-FOR-FRIEND.txt name the same packages (test_v497).
+#
+# dig is in bind9-dnsutils (dnsutils is only a transitional package now).
+# arping is iputils': its package lets it send ARP without root, where the
+# package called "arping" (Thomas Habets') needs root; the two conflict, and
+# netzilla reads either one's output.
 PACKAGES: dict[str, tuple[str | None, str | None, str | None]] = {
     "ping":         ("iputils-ping", BUILT_IN, BUILT_IN),
     "traceroute":   ("traceroute", BUILT_IN, None),
@@ -144,14 +150,14 @@ PACKAGES: dict[str, tuple[str | None, str | None, str | None]] = {
     "pathping":     (None, None, BUILT_IN),
     "tracepath":    ("iputils-tracepath", None, None),
     "mtr":          ("mtr-tiny", "mtr", None),
-    "dig":          ("dnsutils", BUILT_IN, None),
+    "dig":          ("bind9-dnsutils", BUILT_IN, None),
     "whois":        ("whois", BUILT_IN, None),
     "openssl":      ("openssl", BUILT_IN, "ShiningLight.OpenSSL.Light"),
     "tshark":       ("tshark", "--cask wireshark-app", "WiresharkFoundation.Wireshark"),
     "dumpcap":      ("tshark", "--cask wireshark-app", "WiresharkFoundation.Wireshark"),
     "tcpdump":      ("tcpdump", BUILT_IN, None),
     "arp":          ("net-tools", BUILT_IN, BUILT_IN),
-    "arping":       ("arping", "arping", None),
+    "arping":       ("iputils-arping", "arping", None),
     "nmcli":        ("network-manager", None, None),
     "iw":           ("iw", None, None),
     "netsh":        (None, None, BUILT_IN),

@@ -89,7 +89,7 @@ class DNSWhoisPane(LookupPane):
             result = await dns_whois.whois(target)
             await self.finish()
             if result.missing_tool:
-                await self._missing("whois", "whois")
+                await self._missing("whois")
                 return
             if not result.output:
                 await self.push_error("WHOIS", result.error or "No output returned.")
@@ -111,7 +111,7 @@ class DNSWhoisPane(LookupPane):
             result = await dns_whois.trace(domain, progress=self.progress)
             await self.finish()
             if result.missing_tool:
-                await self._missing("dig", "dnsutils")
+                await self._missing("dig")
                 return
             built_in = result.command.startswith(dns_whois.TRACE_BUILT_IN)
             await self.push(
@@ -147,7 +147,7 @@ class DNSWhoisPane(LookupPane):
                           style=self.palette.muted),
             ])
         if failed == len(answers):
-            await self._missing("dig", "dnsutils")
+            await self._missing("dig")
             return
         await self.push(
             table_panel(
@@ -178,7 +178,7 @@ class DNSWhoisPane(LookupPane):
             answer = await doh.ptr(self.services, ip)
             await self.finish()
             if not answer.ok:
-                await self._missing("dig", "dnsutils")
+                await self._missing("dig")
                 return
             names = answer.data.get("answers") or []
             await self.push(
@@ -359,7 +359,7 @@ class DNSWhoisPane(LookupPane):
                 "above against what you expect to be authoritative.",
             )
 
-    async def _missing(self, tool: str, package: str) -> None:
+    async def _missing(self, tool: str) -> None:
         await self.push_error(
             f"{tool} not installed",
             f"netzilla uses your system's {tool} client for this.\n\n"

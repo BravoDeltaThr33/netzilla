@@ -9,7 +9,7 @@ Twenty-one tabs, seventeen dark colour themes, **free and open data sources
 only**, and zero setup to start using most of it. Runs on **Linux, macOS and
 Windows**, in a terminal or in a window of its own (`netzilla.exe` on
 Windows), with pixel graphs wherever the terminal can draw them and clean
-text everywhere else. **Version 4.9.6.**
+text everywhere else. **Version 4.9.7.**
 
 ![LIVE AIR in kitty — every Wi-Fi network graphed live](docs/showcase/live-air.gif)
 
@@ -17,6 +17,14 @@ text everywhere else. **Version 4.9.6.**
 troubleshooting tip, and what changed in each release.
 
 ## What's new in 4.9
+
+**4.9.7** puts every program netzilla runs into the install steps: one apt
+command for Ubuntu and Mint, with [what each package is for](#installing),
+and the macOS and Windows extras. dig's package is now `bind9-dnsutils` and
+arping's `iputils-arping`, which works without root, in the app's own hints
+too. README.md installs with `git clone`, Ookla's Speedtest CLI comes from
+Ookla's own page under its own licence, and the Windows steps say that
+Npcap's free licence covers up to five computers.
 
 **4.9.6** adds **work mode**: one switch on SETTINGS (under BEHAVIOUR, or
 <kbd>Ctrl</kbd>+<kbd>P</kbd> "Work mode", or `netzilla --work-mode` for one
@@ -156,23 +164,63 @@ show the title alone.
 from the [latest release](https://github.com/BravoDeltaThr33/netzilla/releases/latest)
 and double-click it: no Python and nothing else to install.
 
-Otherwise netzilla needs **Python 3.10+** and [pipx](https://pipx.pypa.io/):
+Otherwise netzilla needs **Python 3.10+** and [pipx](https://pipx.pypa.io/),
+and it runs the standard network tools of your system. On Ubuntu and Linux
+Mint this installs every one it uses:
 
 ```bash
-# Ubuntu / Linux Mint
+# Ubuntu 22.04 / 24.04, Linux Mint 21 / 22
 sudo apt update
-sudo apt install -y python3 python3-venv pipx dnsutils whois openssl \
-    iputils-ping traceroute mtr-tiny iw bluez
-pipx ensurepath        # then open a new terminal
+sudo apt install -y python3 python3-venv pipx git
+sudo apt install bind9-dnsutils whois openssl iputils-ping iputils-tracepath \
+    traceroute mtr-tiny iputils-arping snmp iw bluez rfkill tshark tcpdump \
+    iftop vnstat bmon xclip python3-tk
+# tshark asks "Should non-superusers be able to capture packets?": answer Yes
+sudo usermod -aG wireshark $USER       # capture without sudo (log out and back in)
+sudo systemctl enable --now vnstat bluetooth
+pipx ensurepath                        # then open a new terminal
+```
 
-# macOS (dig, whois, openssl and the SNMP tools come with it)
+<details>
+<summary>What each package is for</summary>
+
+| Package | What uses it |
+|---|---|
+| `bind9-dnsutils` | `dig`: DNS/WHOIS asks the DNS server you name (without it, Cloudflare over HTTPS answers), and the Team Cymru AS lookups on DIAG → TRACEROUTE +ASN (and BGP/ASN, DISCOVERY and FLOW in work mode) |
+| `whois` | DNS/WHOIS → WHOIS (without it, netzilla asks the WHOIS servers itself) |
+| `openssl` | SSL/TLS → OPENSSL HANDSHAKE's full report |
+| `iputils-ping` | DIAG → PING and PATH MTU, LAN → SWEEP, WIFI → DEVICES |
+| `traceroute`, `iputils-tracepath` | DIAG → TRACEROUTE +ASN (tracepath when there is no traceroute) |
+| `mtr-tiny` | DIAG → MTR REPORT |
+| `iputils-arping` | LAN → DUP-IP WATCH's active ARP checks, with no root (it takes the place of the package called `arping`, which needs root) |
+| `snmp` | LAN → SNMP POLL |
+| `iw` | WIFI: exact dBm, LINK HEALTH and DEEP SCAN (a scan needs root, or the one-time fix WIFI → TOOL CHECK shows) |
+| `bluez`, `rfkill` | WIFI → BLUETOOTH and BT TRACKERS |
+| `tshark`, `tcpdump` | CAPTURE and WIFI → PACKETS |
+| `iftop`, `vnstat`, `bmon` | INT → IFTOP SNAPSHOT, VNSTAT REPORT and BMON SNAPSHOT (iftop needs root, or the one-time `setcap` INT shows) |
+| `xclip` | F4 copies a tab's results to the clipboard with it; Tilix and other VTE terminals have no other way (`wl-clipboard` on a Wayland desktop) |
+| `python3-tk` | `netzilla --window` |
+| `git` | the `git clone` below |
+
+Every Mint and Ubuntu desktop already has the rest: NetworkManager (`nmcli`,
+for WIFI → SCAN and LIVE AIR), iproute2 (`ip` and `ss`), libcap2-bin and
+pkexec. A missing tool stops only the action that needs it, and the tab names
+the package that brings it back (README.txt §3a has the same list).
+
+</details>
+
+```bash
+# macOS (dig, whois, openssl, tcpdump and the SNMP tools come with it)
 brew install python pipx mtr
+brew install arping iftop vnstat bmon python-tk   # DUP-IP WATCH, INT's tools, --window
 pipx ensurepath        # then open a new terminal
 ```
 
 ```powershell
-# Windows 10 / 11, in Windows Terminal (nothing else to install)
+# Windows 10 / 11, in Windows Terminal (the network tools are Windows' own)
 winget install Python.Python.3.13
+winget install Git.Git
+winget install ShiningLight.OpenSSL.Light   # optional: OPENSSL HANDSHAKE's full report
 py -m pip install --user pipx
 py -m pipx ensurepath  # then open a new terminal
 ```
@@ -180,29 +228,38 @@ py -m pipx ensurepath  # then open a new terminal
 Then, on any of them:
 
 ```bash
-cd ~/Downloads
-tar -xzf netzilla-4.9.6.tar.gz   # or: git clone https://github.com/BravoDeltaThr33/netzilla
+git clone https://github.com/BravoDeltaThr33/netzilla
 cd netzilla
-pipx install .                   # upgrading: pipx install --force . (settings are kept)
-netzilla                         # opens on DASH
+pipx install .         # upgrading: git pull, then pipx install --force . (settings are kept)
+netzilla               # opens on DASH
 ```
 
-Pillow (for the pixel graphs) comes with it, and the speed test is built in;
-`pipx inject netzilla speedtest-cli` adds the optional OOKLA TEST. A tab
-missing a tool it wraps names the command (`apt`, `brew` or `winget`) that
-installs it; see `DIAG → TOOL CHECK` and `WIFI → TOOL CHECK`. README.txt §3
-has every step for each system.
+A release's *Source code* archive works as well: it unpacks to
+`netzilla-X.Y.Z/`, so `cd` into that before `pipx install .`.
 
-Optional, for packet capture on CAPTURE and WIFI → PACKETS:
+Pillow (for the pixel graphs) comes with it, and the speed test is built in.
+SPEED's optional OOKLA TEST needs Ookla's own
+[Speedtest CLI](https://www.speedtest.net/apps/cli), from Ookla's page (its
+licence is for personal, non-commercial use, and you accept it yourself on
+its first run; netzilla ships none of it and leaves it off in work mode), or
+the unofficial client: `pipx inject netzilla speedtest-cli`. A tab missing a
+tool it wraps names the command (`apt`, `brew` or `winget`) that installs it;
+see `DIAG → TOOL CHECK` and `WIFI → TOOL CHECK`. README.txt §3 has every step
+for each system.
+
+Packet capture on CAPTURE and WIFI → PACKETS:
 
 ```bash
-# Linux: answer YES to "non-superusers capture?", then log out and back in
-sudo apt install -y tshark tcpdump && sudo usermod -aG wireshark $USER
+# Linux: tshark and tcpdump are in the apt line above
 # macOS: Wireshark brings ChmodBPF, so capturing needs no sudo (log out and back in)
 brew install --cask wireshark-app
 # Windows: Wireshark, plus the Npcap driver from https://npcap.com (winget's install leaves it out)
 winget install WiresharkFoundation.Wireshark
 ```
+
+Npcap's free licence covers up to five computers; more than that needs
+[Npcap OEM](https://npcap.com/oem/). Only capture, scan or sweep networks you
+own or are allowed to test.
 
 On Windows, run netzilla in Windows Terminal (1.22 or later draws the pixel
 graphs: `winget upgrade Microsoft.WindowsTerminal`), and on Windows 11 24H2 or
@@ -450,7 +507,7 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-1230 tests, all offline: recorded or mocked responses, a fake terminal, macOS
+1249 tests, all offline: recorded or mocked responses, a fake terminal, macOS
 and Windows faked with their tools' recorded output and the Windows API
 structures built byte by byte, and fake DNS servers, sockets and Windows
 console. They press every button on every tab and every documented key, in
@@ -578,8 +635,9 @@ netzilla is released under the MIT License, and it is built on other people's wo
 | ip, ss, iw, nmcli, arp and arping | interfaces, Wi-Fi and the LAN (INT, WIFI, LAN) | your system's |
 | bluetoothctl (BlueZ) | Bluetooth on Linux (WIFI) | your system's |
 | [tshark (Wireshark) and tcpdump; Npcap on Windows](https://www.wireshark.org) | CAPTURE and FLOW | your system's |
-| snmpget (Net-SNMP) | SNMP polls (LAN) | your system's |
-| iftop, vnstat, bmon and nload | bandwidth views (INT) | your system's |
+| snmpget and snmpbulkwalk (Net-SNMP) | SNMP polls (LAN) | your system's |
+| iftop, vnstat and bmon | bandwidth views (INT) | your system's |
+| xclip, xsel and wl-copy; pbcopy and clip.exe | F4's copy to the clipboard | your system's |
 | netsh and route; system_profiler and networksetup | the same jobs on Windows and on macOS | your system's |
 
 </details>

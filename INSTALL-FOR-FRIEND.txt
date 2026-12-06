@@ -1,5 +1,5 @@
 ===============================================================================
- Installing netzilla 4.9.6
+ Installing netzilla 4.9.7
 ===============================================================================
 
 netzilla is a terminal (text-based) app for network admins — Wi-Fi and LAN
@@ -26,9 +26,19 @@ Open a terminal (Ctrl+Alt+T) and run these one at a time.
         python3 --version
         sudo apt update && sudo apt install python3 python3-venv python3-pip
 
- 2. Install the command-line tools netzilla wraps (bluez is for the
-    Bluetooth scanner on the WIFI tab; desktops usually have it already):
-        sudo apt install dnsutils whois openssl iputils-ping traceroute mtr-tiny bluez
+ 2. Install the programs netzilla runs (one command; apt skips the ones
+    you already have):
+        sudo apt update
+        sudo apt install bind9-dnsutils whois openssl iputils-ping \
+            iputils-tracepath traceroute mtr-tiny iputils-arping snmp iw \
+            bluez rfkill tshark tcpdump iftop vnstat bmon xclip python3-tk
+    When the tshark install asks "Should non-superusers be able to capture
+    packets?", answer Yes. Then:
+        sudo usermod -aG wireshark $USER
+        sudo systemctl enable --now vnstat bluetooth
+    and log out and back in once, so the capture group applies. README.txt
+    section 3a says what each program is for. A missing one only switches
+    off the action that needs it, and the tab says what to install.
 
  3. Install pipx (installs Python apps in their own isolated environment):
         sudo apt install pipx
@@ -37,11 +47,13 @@ Open a terminal (Ctrl+Alt+T) and run these one at a time.
 
  4. Unpack and install netzilla:
         cd ~/Downloads
-        tar -xzf netzilla-4.9.6-friend.tar.gz
+        tar -xzf netzilla-4.9.7-friend.tar.gz
         cd netzilla
         pipx install .
     Optional (adds the OOKLA TEST on the SPEED tab; the built-in speed test
-    needs nothing):
+    needs nothing): Ookla's own Speedtest CLI from
+    https://www.speedtest.net/apps/cli (personal, non-commercial use; you
+    accept its licence on its first run; README.txt 3a STEP 4), or:
         pipx inject netzilla speedtest-cli
 
  5. Run it:
@@ -61,18 +73,22 @@ Open Terminal (or iTerm2) and run these one at a time.
     Follow the "Next steps" it prints (usually a couple of lines to add to
     your shell profile). Skip this step if `brew --version` already works.
 
- 2. Install Python, pipx, and the one extra tool netzilla uses:
+ 2. Install Python, pipx, and the tools macOS doesn't have:
         brew install python pipx mtr
+        brew install arping iftop vnstat bmon python-tk
         pipx ensurepath
     (macOS already has dig, whois, traceroute, ping, openssl and the SNMP
-    tools built in.) Close and reopen your terminal after this.
+    tools built in; README.txt section 3b says what the second line is
+    for.) Close and reopen your terminal after this.
 
  3. Unpack and install netzilla:
         cd ~/Downloads
-        tar -xzf netzilla-4.9.6-friend.tar.gz
+        tar -xzf netzilla-4.9.7-friend.tar.gz
         cd netzilla
         pipx install .
-    Optional (adds the OOKLA TEST on the SPEED tab):
+    Optional (adds the OOKLA TEST on the SPEED tab): Ookla's own
+    Speedtest CLI from https://www.speedtest.net/apps/cli (personal,
+    non-commercial use; you accept its licence on its first run), or:
         pipx inject netzilla speedtest-cli
 
  4. Run it:
@@ -108,7 +124,7 @@ Windows 11: right-click Start, then Terminal) and run these one at a time.
 
  3. Unpack and install netzilla:
         cd ~/Downloads
-        tar -xzf netzilla-4.9.6-friend.tar.gz
+        tar -xzf netzilla-4.9.7-friend.tar.gz
         cd netzilla
         pipx install .
     (If `pipx` is not found, type `py -m pipx install .` instead.)
@@ -130,6 +146,10 @@ Windows 11: right-click Start, then Terminal) and run these one at a time.
     allow it on private networks.
     netzilla --window opens netzilla in a window of its own instead, as
     netzilla.exe does.
+    Optional extras (README.txt section 3c): OpenSSL, for the full TLS
+    handshake report (winget install ShiningLight.OpenSSL.Light);
+    Wireshark with Npcap, for capturing (Npcap's free licence covers up
+    to five computers); and Ookla's Speedtest CLI, for OOKLA TEST.
 
 
 -------------------------------------------------------------------------------
@@ -138,7 +158,7 @@ Windows 11: right-click Start, then Terminal) and run these one at a time.
 
  Same steps, but install with --force (your theme and settings are kept):
         cd ~/Downloads
-        tar -xzf netzilla-4.9.6-friend.tar.gz
+        tar -xzf netzilla-4.9.7-friend.tar.gz
         cd netzilla
         pipx install --force .
 
@@ -173,7 +193,8 @@ Windows 11: right-click Start, then Terminal) and run these one at a time.
  * A few local tools work differently on macOS and Windows; each tab's
    TOOL CHECK says what applies on yours, and README.txt section 3d lists
    it all.
- * Only scan or sweep networks and hosts you own or are allowed to test.
+ * Only capture, scan or sweep networks and hosts you own or are allowed
+   to test.
    That goes for SSL LABS GRADE too: it sends the hostname to Qualys SSL
    Labs, whose servers scan the site, and their terms allow it only for
    sites whose owners have said yes.

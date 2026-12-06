@@ -156,7 +156,7 @@ HELP: dict[str, dict[str, ToolHelp]] = {
                 "Compare what your internal DNS answers against 1.1.1.1.",
             ),
             targets=("google.com", "cloudflare.com", "example.com"),
-            note="Uses dig (sudo apt install dnsutils). Without it the same types "
+            note="Uses dig (sudo apt install bind9-dnsutils). Without it the same types "
                  "are asked of Cloudflare over DNS-over-HTTPS — but then the DNS "
                  "server box can't be honoured and internal zones aren't visible.",
         ),
