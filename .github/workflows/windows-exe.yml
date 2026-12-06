@@ -3,7 +3,8 @@
 # (Actions → this run → Artifacts → netzilla-windows).
 #
 # Push a tag such as v4.8.0 and the .exe is also attached to that tag's
-# GitHub release, where anyone can download it.
+# GitHub release, where anyone can download it, with THIRD-PARTY-NOTICES.txt
+# beside it: the licences of Python and every library inside the .exe.
 
 name: netzilla.exe
 
@@ -37,6 +38,20 @@ jobs:
       - name: Build netzilla.exe
         run: python packaging/build_exe.py
 
+      - name: Check the licences that go with it
+        shell: pwsh
+        run: |
+          $notices = 'dist\THIRD-PARTY-NOTICES.txt'
+          if (-not (Test-Path $notices)) { throw "the build wrote no THIRD-PARTY-NOTICES.txt" }
+          $text = (Get-Content $notices -Raw) -replace '\s+', ' '
+          foreach ($name in 'MIT License', 'PYTHON SOFTWARE FOUNDATION LICENSE',
+                            'textual', 'rich', 'httpx', 'pillow', 'certifi', 'bleak',
+                            'Nordic Semiconductor', 'not endorsed or certified by the NVD',
+                            'haveibeenpwned.com', 'ssllabs.com/about/terms') {
+            if ($text -notmatch [regex]::Escape($name)) { throw "THIRD-PARTY-NOTICES.txt does not mention $name" }
+          }
+          "THIRD-PARTY-NOTICES.txt: $((Get-Item $notices).Length) bytes"
+
       - name: Start netzilla.exe (self-test)
         shell: pwsh
         run: |
@@ -59,6 +74,7 @@ jobs:
           if ($r.tab -ne 'settings') { throw "F2 did not open SETTINGS" }
           if (-not $r.pixel_graphs) { throw "graphs are not drawn in pixels" }
           if ($r.font -ne 'JetBrainsMonoNL-Regular.ttf') { throw "the bundled font is missing" }
+          if (-not ($r.notices -gt 0)) { throw "THIRD-PARTY-NOTICES.txt is not inside the .exe" }
 
       - name: Keep netzilla.exe with this run
         if: always()
@@ -67,6 +83,7 @@ jobs:
           name: netzilla-windows
           path: |
             dist/netzilla.exe
+            dist/THIRD-PARTY-NOTICES.txt
             selftest.png
             selftest.json
           if-no-files-found: warn
@@ -83,7 +100,7 @@ jobs:
           $tag = '${{ github.ref_name }}'
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag dist/netzilla.exe --title "netzilla $tag" --notes "netzilla.exe: netzilla in a window of its own, for Windows 10 and 11. See README.txt for what's new."
+            gh release create $tag dist/netzilla.exe dist/THIRD-PARTY-NOTICES.txt --title "netzilla $tag" --notes "netzilla.exe: netzilla in a window of its own, for Windows 10 and 11. THIRD-PARTY-NOTICES.txt holds the licences of everything inside it. See README.txt for what's new."
           } else {
-            gh release upload $tag dist/netzilla.exe --clobber
+            gh release upload $tag dist/netzilla.exe dist/THIRD-PARTY-NOTICES.txt --clobber
           }

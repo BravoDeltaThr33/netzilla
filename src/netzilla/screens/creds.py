@@ -19,10 +19,11 @@ from .base import Action, Field, LookupPane
 class CredsPane(LookupPane):
     PANE_TITLE = "CREDENTIAL HYGIENE"
     DESCRIPTION = (
-        "Have I Been Pwned, keyless. PWNED PASSWORD checks a password against "
-        "breach corpora without ever sending it — only the first 5 characters "
-        "of its SHA-1 hash leave this machine. BREACH SEARCH looks up known "
-        "breaches by company or domain."
+        "Have I Been Pwned (haveibeenpwned.com), keyless. PWNED PASSWORD checks "
+        "a password against breach corpora without ever sending it — only the "
+        "first 5 characters of its SHA-1 hash leave this machine. BREACH SEARCH "
+        "looks up known breaches by company or domain; breach data from "
+        "haveibeenpwned.com, licensed CC BY 4.0."
     )
     FIELDS = (
         Field("value", "Password to check (hidden as you type)",
@@ -64,7 +65,7 @@ class CredsPane(LookupPane):
                     ("Password transmitted", False),
                     ("Cached", False),
                 ],
-                subtitle="k-anonymity range API",
+                subtitle="Pwned Passwords · haveibeenpwned.com",
             )
         )
         if result.data.get("pwned"):
@@ -103,7 +104,7 @@ class CredsPane(LookupPane):
                     self.palette, f"Breaches matching '{term}'",
                     ["Name", "Domain", "Date", "Accounts", "Data exposed"],
                     hibp.breach_rows(result.data),
-                    subtitle="source: Have I Been Pwned",
+                    subtitle="source: haveibeenpwned.com · CC BY 4.0",
                 )
             )
         else:

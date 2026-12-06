@@ -629,6 +629,8 @@ class Window:
             "system": hostos.NAME,
             "python": sys.version.split()[0],
             "frozen": bool(getattr(sys, "frozen", False)),
+            # The licences built into netzilla.exe (packaging/build_exe.py).
+            "notices": _bundled_notices(),
             "font": os.path.basename(str(main)),
             "font_px": self.fonts.px,
             "cell": list(self.fonts.cell),
@@ -657,6 +659,18 @@ class Window:
             traceback.print_exception(type(error), error, error.__traceback__, file=self.log)
         except Exception:
             pass
+
+
+def _bundled_notices() -> int:
+    """How many bytes of third-party notices the frozen program carries
+    (0 when it carries none, or isn't frozen)."""
+    from .. import notices
+
+    path = notices.bundled()
+    try:
+        return path.stat().st_size if path is not None else 0
+    except OSError:
+        return 0
 
 
 def _work_area() -> tuple[int, int] | None:

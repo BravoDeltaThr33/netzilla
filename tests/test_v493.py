@@ -191,28 +191,23 @@ def _corners(line: str) -> list[int]:
 
 # ----------------------------------------------------------- version
 def test_version_is_493():
+    """DASH's new order arrived in 4.9.3; later releases keep it."""
     try:
         import tomllib
     except ModuleNotFoundError:  # Python 3.10
         import tomli as tomllib
 
-    assert __version__ == "4.9.3"
+    assert tuple(int(p) for p in __version__.split(".")[:3]) >= (4, 9, 3), __version__
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert project["project"]["version"] == __version__
 
 
 def test_docs_name_493():
+    """4.9.3's entry stays in the history; test_v494 checks the version the
+    docs are written for now."""
     readme_txt = (ROOT / "README.txt").read_text(encoding="utf-8")
-    assert " netzilla 4.9.3\n" in readme_txt
-    assert " 4.9.3 — " in readme_txt
-    assert "netzilla-4.9.3.tar.gz" in readme_txt
-    assert "netzilla-4.9.2.tar.gz" not in readme_txt
-    readme_md = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "Version 4.9.3." in readme_md and "**4.9.3**" in readme_md
-    friend = (ROOT / "INSTALL-FOR-FRIEND.txt").read_text(encoding="utf-8")
-    assert "Installing netzilla 4.9.3" in friend
-    assert "netzilla-4.9.3-friend.tar.gz" in friend
-    assert "4.9.2" not in friend
+    assert " 4.9.3 — DASH's panels in a new order." in readme_txt
+    assert "**4.9.3**" in (ROOT / "README.md").read_text(encoding="utf-8")
 
 
 def test_docs_describe_dash_in_its_new_order():

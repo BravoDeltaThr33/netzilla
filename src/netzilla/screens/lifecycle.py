@@ -1,7 +1,8 @@
 """LIFECYCLE — is it still supported? Hardware and software, both free.
 
 Hardware: end-of-sale / end-of-service-life dates by part number from EOSL.ai
-(CC BY 4.0), each linked to the vendor's own bulletin.
+(credited, with a link to eosl.ai, as it asks), each linked to the vendor's
+own bulletin.
 Software: release-cycle support dates from endoflife.date (open source) —
 IOS XE, PAN-OS, FortiOS, RouterOS, BIND, OpenSSL, ESXi, Windows Server…
 """
@@ -14,12 +15,18 @@ from ..validators import ValidationError, valid_keyword, valid_part_number, vali
 from .base import Action, Field, LookupPane
 
 
+def _eosl_credit(cached: bool) -> str:
+    """EOSL.ai asks anyone who shows its dates to credit it and link back."""
+    return f"{'cached' if cached else 'live'} · source: EOSL.ai (eosl.ai)"
+
+
 class LifecyclePane(LookupPane):
     PANE_TITLE = "HARDWARE & SOFTWARE LIFECYCLE"
     DESCRIPTION = (
         "End-of-sale and end-of-support dates. Hardware by exact part number "
-        "(EOSL.ai, linked to the vendor bulletin — 'Catalyst 3850' needs SEARCH "
-        "FAMILIES); software by product and version (endoflife.date). Keyless."
+        "(EOSL.ai, eosl.ai, linked to the vendor bulletin — 'Catalyst 3850' "
+        "needs SEARCH FAMILIES); software by product and version "
+        "(endoflife.date). Keyless."
     )
     FIELDS = (
         Field("part", "Part number", "WS-C3850-24T-L"),
@@ -151,7 +158,7 @@ class LifecyclePane(LookupPane):
                 self.palette,
                 f"Lifecycle — {part.upper()}",
                 [("Part number", part.upper()), ("EOSL.ai status", line)],
-                subtitle="cached" if result.cached else "live · eosl.ai",
+                subtitle=_eosl_credit(result.cached),
             )
         )
 
@@ -177,7 +184,8 @@ class LifecyclePane(LookupPane):
                 f"Families matching '{term}'",
                 ["Vendor", "Series", "Category", "Status", "EOSL", "Slug"],
                 eosl.family_rows(hits),
-                subtitle=f"{len(hits)} shown · put a slug in the part field for detail",
+                subtitle=f"{len(hits)} shown · put a slug in the part field for "
+                         "detail · source: EOSL.ai (eosl.ai)",
             )
         )
 
@@ -224,7 +232,7 @@ class LifecyclePane(LookupPane):
                     ("Support runway score", f'{runway.get("score", "—")} — {runway.get("band", "")}'),
                     ("Reference", detail.get("url")),
                 ],
-                subtitle="cached" if result.cached else "live · eosl.ai",
+                subtitle=_eosl_credit(result.cached),
             )
         )
 
@@ -236,6 +244,7 @@ class LifecyclePane(LookupPane):
                     "SKU groups",
                     ["Group", "End of sale", "EOSL", "Date source", "Replacement", "SKUs"],
                     rows,
+                    subtitle="source: EOSL.ai (eosl.ai)",
                 )
             )
         for group_entry in (detail.get("skuGroups") or [])[:4]:

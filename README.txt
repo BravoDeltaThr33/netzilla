@@ -1,5 +1,5 @@
 ===============================================================================
- netzilla 4.9.3
+ netzilla 4.9.4
  A retro terminal toolkit for network administrators
  Runs on Linux, macOS and Windows, in a terminal or a window of its own
  Free and open data sources only · pixel graphs in kitty, Ghostty,
@@ -31,6 +31,41 @@ openssl, ping, traceroute, mtr) that no API should be replacing.
 -------------------------------------------------------------------------------
  1. WHAT'S NEW
 -------------------------------------------------------------------------------
+
+ 4.9.4 — within the licences and terms of everything it uses.
+
+   netzilla is MIT-licensed, but some of what it ships and asks comes with
+   rules of its own. 4.9.4 follows them:
+
+   URLhaus     netzilla no longer ships a copy of the URLhaus database:
+               abuse.ch's terms let you download it with your own free
+               Auth-Key but not pass it on. netzilla --update-urlhaus now
+               downloads your own, through abuse.ch's new keyed export
+               (the old address stopped answering in October 2026), and
+               --import-urlhaus also reads abuse.ch's CSV export. Until
+               you have one, THREAT and DASH say how to get it, and the
+               live URLhaus API works as before.
+   SSL Labs    SSL LABS GRADE shows Qualys' terms and the messages SSL Labs
+               sends before it asks for an assessment, and says that the
+               hostname goes to Qualys, whose servers then scan the site.
+               Qualys allows that only for sites whose owners have given
+               you permission, so the help card suggests your own site
+               instead of other people's.
+   Ookla       OOKLA TEST no longer accepts Ookla's licence on your
+               behalf. Run speedtest once in a terminal and accept it
+               yourself; until then the tab says so. RUN SPEED TEST is
+               unaffected.
+   Credits     THREAT and DISCOVERY carry the NVD's notice, CREDS links to
+               haveibeenpwned.com (its breach data is CC BY 4.0), and every
+               LIFECYCLE hardware panel credits EOSL.ai, as each asks.
+   Licences    netzilla --licenses prints netzilla's licence and the
+               notices for the data it ships (the Bluetooth numbers, the
+               IEEE registry, the font) and the services it asks.
+               netzilla.exe carries the licences of Python and of every
+               library inside it, and each release has the same
+               THIRD-PARTY-NOTICES.txt beside netzilla.exe.
+     1170 tests (39 new).
+
 
  4.9.3 — DASH's panels in a new order.
 
@@ -431,7 +466,8 @@ openssl, ping, traceroute, mtr) that no API should be replacing.
        TERMINAL       what netzilla detected and how graphs are drawn
        LOCAL TOOLING  ping, dig, traceroute, whois... two to a row
        API KEYS       where each key comes from and what it unlocks
-       DATA & CACHE   config file, URLhaus snapshot, vendor table, cache
+       DATA & CACHE   config file, your URLhaus snapshot, vendor table,
+                      cache
        NETWORK PULSE  live download and upload graphs for the default
                       interface, one sample a second (pixels in kitty and
                       Ghostty), spanning two columns
@@ -1602,7 +1638,7 @@ a terminal (Ctrl+Alt+T opens one on both).
  STEP 4 — Unpack and install netzilla
  ------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.3.tar.gz
+     tar -xzf netzilla-4.9.4.tar.gz
      cd netzilla
      pipx install .
 
@@ -1625,7 +1661,8 @@ a terminal (Ctrl+Alt+T opens one on both).
 
  The app opens on DASH. The API KEYS panel shows every key as "not set" —
  expected, since netzilla ships with no keys; see section 4 — and DATA &
- CACHE should show "URLhaus snapshot 56,193 URLs".
+ CACHE shows "URLhaus snapshot none yet": netzilla ships no URLhaus data,
+ and once your abuse.ch key is in, netzilla --update-urlhaus downloads it.
  The TERMINAL panel names your terminal and says whether graphs will be
  pixels or text. If the command is not found, open a new terminal or run
  ~/.local/bin/netzilla.
@@ -1683,7 +1720,7 @@ Apple Silicon and Intel Macs. Commands go in Terminal.app or iTerm2.
  STEP 3 — Unpack and install netzilla
  -------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.3.tar.gz
+     tar -xzf netzilla-4.9.4.tar.gz
      cd netzilla
      pipx install .
 
@@ -1784,7 +1821,7 @@ same window as netzilla.exe.
  STEP 3 — Unpack and install netzilla
  ------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.3.tar.gz
+     tar -xzf netzilla-4.9.4.tar.gz
      cd netzilla
      pipx install .
 
@@ -1930,10 +1967,10 @@ same window as netzilla.exe.
 
 -------------------------------- 3e. ALL SYSTEMS --------------------------------
 
- UPGRADING FROM AN EARLIER VERSION (any 1.x, 2.x, 3.x or 4.x -> 4.9.3)
+ UPGRADING FROM AN EARLIER VERSION (any 1.x, 2.x, 3.x or 4.x -> 4.9.4)
  ----------------------------------------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.3.tar.gz
+     tar -xzf netzilla-4.9.4.tar.gz
      cd netzilla
      pipx install --force .
      pipx inject netzilla speedtest-cli      # optional; --force wipes it
@@ -2101,7 +2138,9 @@ same window as netzilla.exe.
    GreyNoise Community API Key  free: 50 lookups per WEEK, shared with the
                                 GreyNoise website. Sent as "key".
    abuse.ch Auth-Key (URLhaus)  free. Sent as "Auth-Key". The same key works
-                                for MalwareBazaar and ThreatFox.
+                                for MalwareBazaar and ThreatFox, and
+                                netzilla --update-urlhaus uses it to
+                                download your offline URLhaus snapshot.
 
  Optional key (its tab already works without one)
  ------------------------------------------------
@@ -2214,12 +2253,18 @@ same window as netzilla.exe.
      --no-crt / --crt                without / with the glow and scanlines
    netzilla --no-probe               don't ask the terminal at start-up;
                                      detect from the environment only
-   netzilla --offline                no network calls; local tools and the
-                                     URLhaus snapshot keep working
+   netzilla --offline                no network calls; local tools and
+                                     your URLhaus snapshot keep working
    netzilla --update-oui             download the full IEEE OUI registry
-   netzilla --update-urlhaus         refresh the URLhaus snapshot from abuse.ch
-   netzilla --import-urlhaus FILE    load a URLhaus dump you downloaded
-                                     (.json, .zip, or the plain-text URL list)
+   netzilla --update-urlhaus         download your own offline URLhaus
+                                     snapshot from abuse.ch, with your free
+                                     Auth-Key (netzilla ships none)
+   netzilla --import-urlhaus FILE    load a URLhaus export you downloaded
+                                     (.csv, .json, .zip, or the plain-text
+                                     URL list)
+   netzilla --licenses               netzilla's licence, and the notices for
+                                     the data it ships and the services it
+                                     asks
    netzilla --help                   full option list
 
  One-shot mode for scripting (no TUI; add --json to pipe into jq):
@@ -2262,7 +2307,9 @@ same window as netzilla.exe.
               Typosquat generator       local DNS    none
               VirusTotal domains        API key      4/min, 500/day
  SSL/TLS      openssl + Python ssl      local        none
-              Qualys SSL Labs           none         scan-rate limited
+              Qualys SSL Labs           none         scan-rate limited;
+                                                     non-commercial, and
+                                                     only sites you may test
               crt.sh (CT logs)          none         fair use (unofficial)
  BGP/ASN      RIPE NCC RIPEstat         none         fair use
               Team Cymru (fallback)     DNS (dig)    none
@@ -2270,7 +2317,8 @@ same window as netzilla.exe.
               CISA KEV catalog          none         fair use
               FIRST EPSS                none         fair use (100 CVEs/call)
               URLhaus (abuse.ch)        Auth-Key     fair use
-              URLhaus snapshot          local        none (dated 2026-09-19)
+              URLhaus snapshot          local        none (yours, made with
+                                                     --update-urlhaus)
               ThreatFox (abuse.ch)      Auth-Key     fair use
               MalwareBazaar (abuse.ch)  Auth-Key     fair use
               Feodo Tracker (abuse.ch)  none         fair use
@@ -2291,20 +2339,24 @@ same window as netzilla.exe.
  WIFI         nmcli / iw                local        none (iw scan: root)
               Bluetooth broadcasts      local radio  none — listening only,
                 (BlueZ via bleak)                    no pairing, no root
-              Bluetooth SIG company     bundled      none (via the MIT-
-                identifiers and UUIDs                licensed bluetooth-
-                                                     numbers project)
- LIFECYCLE    EOSL.ai (hardware)        none         unmetered, CC BY 4.0
+              Bluetooth SIG company     bundled      none (bluetooth-
+                identifiers and UUIDs                numbers, MIT, and
+                                                     Nordic Semiconductor,
+                                                     BSD-3-Clause)
+ LIFECYCLE    EOSL.ai (hardware)        none         10/day per address
               endoflife.date (software) none         fair use, MIT licensed
  STATUS       OutageDeck                none         120 req/hour
  SPEED        Cloudflare speed test     none         fair use; netzilla caps
                 (speed.cloudflare.com)               a run at 400 MB down,
                                                      150 MB up
-              speedtest-cli / Ookla CLI local        optional (OOKLA TEST)
+              speedtest-cli / Ookla CLI local        optional (OOKLA TEST);
+                                                     Ookla: personal, non-
+                                                     commercial use
  DIAG         ping/traceroute/mtr       local        none
               path MTU / NTP drift      local        none
  CONFIG       local text parser         local        none
- CREDS        Have I Been Pwned         none         k-anonymity, keyless
+ CREDS        Have I Been Pwned         none         k-anonymity, keyless;
+                                                     breach data CC BY 4.0
 
  Responses are cached in SQLite by how fast the data changes — 24h for
  geolocation, 1h for reputation (6h for GreyNoise, whose lookups are
@@ -2315,7 +2367,11 @@ same window as netzilla.exe.
 
  Every source above is free to use. None needs a paid plan, and the keyed
  ones (AbuseIPDB, VirusTotal, GreyNoise, abuse.ch, and optionally NVD) need
- only a free account.
+ only a free account. Several free tiers are for personal or
+ non-commercial use only — IP-API, VirusTotal's public API, Shodan
+ InternetDB, abuse.ch, Qualys SSL Labs and Ookla among them — so read their
+ terms before using netzilla for work. Section 11 has the credits and
+ notices they ask for.
 
  Caveats:
    * IP-API's free tier is HTTP-only (HTTPS is paid). The data is public
@@ -2327,8 +2383,19 @@ same window as netzilla.exe.
      use; Shodan asks for a licence if you use it to make money.
    * EPSS is a probability, not a verdict: 0.40 means a 40% chance of
      exploitation activity being seen in the next 30 days.
-   * The URLhaus snapshot is a point-in-time copy. It is labelled with its
-     date wherever it is used; refresh it with --update-urlhaus.
+   * The URLhaus snapshot is yours: netzilla ships none, because
+     abuse.ch's terms don't allow passing URLhaus data on. netzilla
+     --update-urlhaus downloads abuse.ch's export of the URLs added in the
+     last 30 days with your Auth-Key (abuse.ch asks for at most one
+     download every 5 minutes); signed in at urlhaus.abuse.ch you can also
+     download the larger dumps and load one with --import-urlhaus. It is a
+     point-in-time copy, labelled with its date wherever it is used. Keep
+     it to yourself.
+   * SSL LABS GRADE sends the hostname to Qualys SSL Labs, whose servers
+     scan the site. Qualys' terms (ssllabs.com/about/terms.html) allow it
+     only for sites whose owners have given you permission, and only for
+     non-commercial use. netzilla shows their messages before each new
+     assessment.
 
 
 -------------------------------------------------------------------------------
@@ -2339,6 +2406,8 @@ same window as netzilla.exe.
      app.py            Textual app shell: tabs (each built on first visit),
                        themes, key bindings, command palette, graphics mode
      cli.py            argparse entry point, one-shot mode, update/import flags
+     notices.py        netzilla --licenses: its licence and the third-party
+                       notices
      config.py         config.toml, credential schema, env > custom > default
      cache.py          SQLite TTL cache and quota counters
      services.py       async HTTP layer, vendor error parsing, rate headers
@@ -2385,7 +2454,8 @@ same window as netzilla.exe.
                        kev and hibp; 4.0 adds epss and endoflife, and
                        shodan is InternetDB only
      local/            subnet maths, dig/whois, openssl, ping/traceroute,
-                       OUI table, speedtest, offline URLhaus snapshot. 2.0 adds
+                       OUI table, speedtest, your offline URLhaus snapshot
+                       (netzilla ships no URLhaus data). 2.0 adds
                        lan, dhcp, arpwatch, snmp, mtu, ntp, syslog, confparse,
                        elevation (one sudo unlock per session), netif
                        (interfaces + /proc/net/dev rates), bwtools
@@ -2409,13 +2479,16 @@ same window as netzilla.exe.
                        lan, config_review and creds; 4.3 adds picking (pick
                        a row of a live list, and show only it)
      data/
-       urlhaus_snapshot.csv.gz    offline URLhaus database, 1.4 MB
+       THIRD-PARTY-NOTICES.txt    the credits and notices for the data
+                                  netzilla ships and the services it asks
        bt_numbers.csv.gz          Bluetooth company IDs and service UUIDs
        oui.csv.gz                 the full IEEE registry, all three block
                                   sizes (~54,000 prefixes, 570 KB)
        fonts/                     JetBrains Mono NL, regular and bold, with
                                   its SIL Open Font License (OFL.txt)
-   packaging/build_exe.py   builds netzilla.exe with PyInstaller
+   packaging/build_exe.py   builds netzilla.exe with PyInstaller, and
+                            THIRD-PARTY-NOTICES.txt with the licences of
+                            everything inside it
    .github/workflows/       windows-exe.yml: GitHub builds netzilla.exe on
                             Windows, starts it to check it, and keeps it
    docs/showcase/      screenshots — pixel graphs as kitty/Ghostty show them,
@@ -2424,7 +2497,7 @@ same window as netzilla.exe.
                        test hosts)
    tests/
      test_netzilla.py  subnet maths, validators, config, verdicts, themes
-     test_v11.py       default keys, snapshot, and client behaviour against
+     test_v11.py       keys, the URLhaus snapshot, and client behaviour against
                        each vendor's documented responses (mocked HTTP)
      test_v112.py      STATUS/OutageDeck, RIPEstat fallback, typosquat
      test_v20.py       the 2.0 clients and local diagnostic modules
@@ -2503,7 +2576,7 @@ same window as netzilla.exe.
      pip install -e ".[dev]"
      pytest -q
 
- 1131 checks, about six minutes, run on Linux: macOS and Windows are tested
+ 1170 checks, about six minutes, run on Linux: macOS and Windows are tested
  by faking them, with their tools' recorded output. One check opens
  netzilla's real window and is skipped where there is no display; GitHub
  runs it on Windows with every build of netzilla.exe. No network calls, no
@@ -2643,6 +2716,13 @@ same window as netzilla.exe.
  URLhaus answers say "offline snapshot" while you are online
      The live API was unreachable or rejected the Auth-Key; the reason is in
      the note on the panel. TEST KEYS will confirm whether the key works.
+
+ URLhaus says there is no offline snapshot on this machine
+     netzilla ships none (abuse.ch's terms). Add your free abuse.ch
+     Auth-Key on SETTINGS, then run netzilla --update-urlhaus. If abuse.ch
+     turns the download down, sign in at https://urlhaus.abuse.ch/api/,
+     download an export there and load it with
+     netzilla --import-urlhaus FILE.
 
  BLOCK CHECK refuses a network
      The free AbuseIPDB plan checks up to a /24. Split larger networks on the
@@ -2940,6 +3020,11 @@ same window as netzilla.exe.
         switches to it on its own:
             https://www.speedtest.net/apps/cli   (Ubuntu/Debian instructions
             work on Linux Mint)
+     5. "Ookla's licence first": Ookla's CLI asks you to accept its licence
+        (personal, non-commercial use) before its first test, and netzilla
+        doesn't accept it for you. Run it once in a terminal, read the
+        terms and type YES:
+            speedtest
      RUN SPEED TEST keeps working whatever happens to OOKLA TEST.
 
  MAC lookups miss vendors
@@ -2983,6 +3068,37 @@ same window as netzilla.exe.
 
  netzilla.exe is just the file: delete it. Its settings are the same
  %APPDATA%\netzilla folder.
+
+
+-------------------------------------------------------------------------------
+ 11. LICENCES AND CREDITS
+-------------------------------------------------------------------------------
+
+ netzilla is released under the MIT License (the LICENSE file). Some of what
+ it ships and asks has licences and terms of its own:
+
+   * Bluetooth company identifiers and service UUIDs (data/bt_numbers.csv.gz)
+     come from the bluetooth-numbers project (MIT, Koen Vervloesem), built
+     on Nordic Semiconductor's Bluetooth Numbers Database (BSD-3-Clause).
+   * The MAC vendor table (data/oui.csv.gz) is the IEEE Registration
+     Authority's public registry: https://standards-oui.ieee.org/
+   * The font in netzilla's own window is JetBrains Mono, SIL Open Font
+     License 1.1 (data/fonts/OFL.txt).
+   * This product uses the NVD API but is not endorsed or certified by the NVD.
+   * CREDS: breach data from Have I Been Pwned, https://haveibeenpwned.com ,
+     under Creative Commons Attribution 4.0.
+   * LIFECYCLE: hardware lifecycle dates from EOSL.ai, https://eosl.ai
+   * SSL LABS GRADE: Qualys SSL Labs, under the Qualys SSL Labs Terms of
+     Use, https://www.ssllabs.com/about/terms.html
+   * URLhaus and the other abuse.ch feeds: https://abuse.ch/terms-of-use/
+   * OOKLA TEST: Ookla's licence, https://www.speedtest.net/about/eula
+
+     netzilla --licenses     prints all of it, with the licence texts
+
+ netzilla.exe also holds Python and the libraries netzilla is built on
+ (Textual, Rich, httpx, Pillow, bleak and others), each under its own
+ licence. Their licence texts are inside it, and in THIRD-PARTY-NOTICES.txt
+ beside netzilla.exe on each GitHub release.
 
 
 ===============================================================================

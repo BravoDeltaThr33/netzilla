@@ -2,9 +2,9 @@
 netzilla's own state and a live pulse of the network, on one screen.
 
 Everything it shows at start-up is local, and the slow parts (reading the
-56,000-URL offline URLhaus snapshot, the 54,000-prefix OUI table, looking for
-a speed-test backend) run in a background thread after the first frame is on
-screen — netzilla never makes you wait for its own bookkeeping. REFRESH adds
+offline URLhaus snapshot you downloaded, if any, the 54,000-prefix OUI table,
+looking for a speed-test backend) run in a background thread after the first
+frame is on screen — netzilla never makes you wait for its own bookkeeping. REFRESH adds
 the one network fact DASH can't know locally: your public IP.
 
 The panels sit side by side in as many columns as the window has room for
@@ -712,7 +712,10 @@ class DashboardPane(LookupPane):
     def _data_panel(self):
         config = self.services.config
         count, newest = self._facts.get("snapshot", (0, ""))
-        snap_text = f"{count:,} URLs, newest {newest[:10]}" if count else "not installed"
+        # netzilla ships no URLhaus data (abuse.ch's terms); the user downloads
+        # their own with their Auth-Key.
+        snap_text = (f"{count:,} URLs, newest {newest[:10]}" if count
+                     else "none yet · --update-urlhaus")
         oui_count = self._facts.get("oui")
         from ..render import short_path
 

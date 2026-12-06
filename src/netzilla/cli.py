@@ -13,7 +13,7 @@
     netzilla --offline             local tools only, no network calls
     netzilla ip 8.8.8.8 --json     one-shot scriptable lookup, no TUI
     netzilla subnet 10.0.0.0/22
-    netzilla urlhaus example.com   live URLhaus, falling back to the snapshot
+    netzilla urlhaus example.com   live URLhaus, falling back to your snapshot
     netzilla hash <sha256>         VirusTotal file verdict by hash
     netzilla block 203.0.113.0/24  AbuseIPDB reputation for a whole /24
     netzilla sweep                 every device on this machine's LAN, identified
@@ -21,8 +21,10 @@
     netzilla identify 10.0.0.185   everything netzilla can learn about one device
     netzilla software "panos 10.2" is that software release still supported?
     netzilla --update-oui          refresh the IEEE OUI table
-    netzilla --update-urlhaus      refresh the offline URLhaus snapshot
-    netzilla --import-urlhaus F    load a URLhaus dump you downloaded yourself
+    netzilla --update-urlhaus      download your own offline URLhaus snapshot
+                                   (needs your free abuse.ch Auth-Key)
+    netzilla --import-urlhaus F    load a URLhaus export you downloaded yourself
+    netzilla --licenses            the licences and notices of what netzilla uses
 """
 
 from __future__ import annotations
@@ -131,7 +133,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--import-urlhaus", metavar="FILE",
-        help="import a URLhaus dump from disk (.json, .zip or plain-text list) and exit",
+        help="import a URLhaus export from disk (.csv, .json, .zip or plain-text list) and exit",
+    )
+    parser.add_argument(
+        "--licenses", "--licences", dest="licenses", action="store_true",
+        help="print netzilla's licence and the notices for the data it ships and "
+             "the services it asks, and exit",
     )
     # netzilla no longer bundles API keys, so there is nothing left to ignore.
     # The flag is still accepted, and does nothing, so existing scripts and
@@ -187,6 +194,11 @@ def _main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    if args.licenses:
+        from . import notices
+
+        sys.stdout.write(notices.text())
+        return 0
     if args.terminal:
         return _terminal_report(args)
     if args.update_oui:
@@ -621,18 +633,33 @@ def _update_urlhaus(args) -> int:
     from .local import urlhaus_offline
 
     config = Config.load(args.config)
-    print(f"Downloading {urlhaus_offline.DOWNLOAD_URL} …")
+    key = config.credential("abusech_auth_key")
+    if key:
+        # The Auth-Key travels in the URL path, so the address is only ever
+        # printed with a placeholder in its place.
+        print(f"Downloading {urlhaus_offline.EXPORT_URL_SHOWN} …", flush=True)
     try:
-        count = urlhaus_offline.update_from_abusech(config.credential("abusech_auth_key"))
-    except Exception as exc:
+        count = urlhaus_offline.update_from_abusech(key)
+    except urlhaus_offline.DownloadError as exc:
         print(
             f"netzilla: URLhaus download failed — {exc}\n"
-            "Download the dump in a browser from https://urlhaus.abuse.ch/api/ "
+            "Or sign in at https://urlhaus.abuse.ch/api/, download an export "
+            "there and load it with:  netzilla --import-urlhaus FILE",
+            file=sys.stderr,
+        )
+        return 1
+    except Exception as exc:
+        print(
+            f"netzilla: URLhaus download failed — {exc.__class__.__name__}: "
+            "the file abuse.ch sent could not be read.\n"
+            "Sign in at https://urlhaus.abuse.ch/api/, download an export there "
             "and load it with:  netzilla --import-urlhaus FILE",
             file=sys.stderr,
         )
         return 1
     print(f"Wrote {count:,} URLhaus entries to {urlhaus_offline.user_snapshot_path()}")
+    print("URLhaus data © abuse.ch, for your own not-for-profit use under "
+          "abuse.ch's terms: https://abuse.ch/terms-of-use/ — don't pass it on.")
     return 0
 
 

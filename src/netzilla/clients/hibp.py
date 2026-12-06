@@ -8,6 +8,11 @@ Pwned Passwords  GET https://api.pwnedpasswords.com/range/{first5-of-SHA1}
 Breach list      GET https://haveibeenpwned.com/api/v3/breaches
     keyless directory of known breaches (metadata only; per-account search now
     needs a paid key and is intentionally not used here).
+
+Licence: HIBP's breach data is CC BY 4.0, and asks for clear, visible
+attribution with a link to haveibeenpwned.com wherever it is used, so the
+CREDS tab names haveibeenpwned.com on its description and on every result.
+Pwned Passwords has no attribution requirement; netzilla credits it anyway.
 """
 
 from __future__ import annotations

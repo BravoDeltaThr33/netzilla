@@ -10,9 +10,12 @@ Settings tab labels it accordingly. The same key also covers MalwareBazaar
 and ThreatFox if you extend netzilla later.
 
 Offline fallback: when the API is unreachable, the key is missing, or
-netzilla runs with --offline, answers come from the bundled URLhaus snapshot
-(local/urlhaus_offline.py). Every answer says which source it came from, and
-snapshot answers carry the snapshot's date so their age is never hidden.
+netzilla runs with --offline, answers come from the user's own offline
+snapshot (local/urlhaus_offline.py), made with `netzilla --update-urlhaus`
+and their Auth-Key. netzilla ships none (abuse.ch's terms don't allow passing
+one on), so without one the fallback says how to get it instead of
+answering. Every answer says which source it came from, and answers from the
+snapshot carry its date so their age is never hidden.
 """
 
 from __future__ import annotations
@@ -58,10 +61,18 @@ async def _post(services: Services, path: str, form: dict, cache_key: str) -> Ap
 
 
 # ----------------------------------------------------------- offline path
+NO_COPY = (
+    "There is no offline URLhaus snapshot on this machine: netzilla doesn't "
+    "ship one, because abuse.ch's terms don't allow passing it on. With your "
+    "free abuse.ch Auth-Key on SETTINGS, `netzilla --update-urlhaus` "
+    "downloads your own."
+)
+
+
 def _snapshot_note(reason: str) -> str:
     snap = urlhaus_offline.snapshot()
     when = snap.newest[:10] if snap.newest else "unknown date"
-    return f"{reason} Answered from the offline URLhaus snapshot ({when}, {snap.count:,} URLs)."
+    return f"{reason} Answered from your offline URLhaus snapshot ({when}, {snap.count:,} URLs)."
 
 
 def offline_host(host: str) -> dict:
@@ -104,6 +115,8 @@ async def _offline(lookup, target: str, reason: str) -> ApiResult:
     def answer() -> tuple[dict, str]:
         return lookup(target), _snapshot_note(reason)
 
+    if not await asyncio.to_thread(lambda: urlhaus_offline.snapshot().available):
+        return ApiResult.failure("urlhaus", f"{reason} {NO_COPY}")
     payload, note = await asyncio.to_thread(answer)
     return ApiResult.success("urlhaus", payload, note=note)
 

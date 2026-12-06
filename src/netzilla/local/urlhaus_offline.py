@@ -1,22 +1,33 @@
 """Offline URLhaus snapshot.
 
-netzilla ships a compressed copy of the URLhaus database dump so URL and host
-checks keep working with no network, no Auth-Key and no rate limit. The live
-API (clients/urlhaus.py) is still preferred when it is reachable — the
-snapshot is the fallback, and is labelled with its age wherever it is used.
+URL and host checks can keep working with no network from a snapshot of the
+URLhaus database kept on this machine. netzilla does not ship one: URLhaus
+data belongs to abuse.ch, whose terms of use let each user download it with
+their own (free) Auth-Key but give no permission to pass it on. So the
+snapshot is yours, made on your machine:
 
-Files, newest wins:
-    data/urlhaus_snapshot.csv.gz            bundled with netzilla
-    ~/.config/netzilla/urlhaus.csv.gz       written by --import-urlhaus / --update-urlhaus
+    netzilla --update-urlhaus        downloads abuse.ch's export with the
+                                     Auth-Key on SETTINGS (or in
+                                     NETZILLA_ABUSECH_AUTH_KEY)
+    netzilla --import-urlhaus FILE   loads an export you downloaded yourself
+
+Either one writes ~/.config/netzilla/urlhaus.csv.gz (%APPDATA%\\netzilla on
+Windows). The live API (clients/urlhaus.py) is still preferred when it is
+reachable; the snapshot is the fallback, and is labelled with its age
+wherever it is used. Without one, the fallback says how to get it.
 
 Accepted import formats (all published by abuse.ch):
-    * the full JSON dump   {"<id>": [{"url", "url_status", "threat", "tags",
-                                       "dateadded", "last_online", "reporter",
-                                       "urlhaus_link"}], ...}
-    * the same JSON inside a .zip
+    * the CSV export       '#' comment lines, then
+                           id,dateadded,url,url_status,last_online,threat,
+                           tags,urlhaus_link,reporter (tags comma-joined)
+    * the JSON dump        {"<id>": [{"url", "url_status", "threat", "tags",
+                                      "dateadded", "last_online", "reporter",
+                                      "urlhaus_link"}], ...}, or a list of
+                           such records
+    * either one inside a .zip
     * the plain-text URL list (one URL per line, '#' comments)
 
-Snapshot CSV columns:
+The snapshot's own CSV columns:
     id, url, url_status, threat, tags(|-joined), date_added, last_online, reporter
 """
 
@@ -30,10 +41,19 @@ import zipfile
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
-BUNDLED = Path(__file__).resolve().parent.parent / "data" / "urlhaus_snapshot.csv.gz"
-DOWNLOAD_URL = "https://urlhaus.abuse.ch/downloads/json/"
+# abuse.ch's file exports (since 21 October 2026) carry the Auth-Key in the
+# URL path; the old public address answers 410 Gone. "recent" is the URLs
+# added in the last 30 days. The key is never printed: EXPORT_URL_SHOWN is
+# what netzilla says it is fetching.
+EXPORT_URL = "https://urlhaus-api.abuse.ch/v2/files/exports/{key}/recent.csv"
+EXPORT_URL_SHOWN = EXPORT_URL.format(key="<your Auth-Key>")
+GET_A_KEY = "https://auth.abuse.ch/"
+
+# The CSV export's columns, for a file whose header line is missing.
+CSV_COLUMNS = ("id", "dateadded", "url", "url_status", "last_online", "threat",
+               "tags", "urlhaus_link", "reporter")
 
 # Hosts that serve content for millions of unrelated users. A URLhaus hit on
 # the host alone says very little — only the exact URL matters there.
@@ -90,7 +110,8 @@ class Entry:
 class Snapshot:
     """The loaded snapshot. Its counts are ready at once; the URL and host
     indexes (two URL parses per entry) are built on the first lookup, so the
-    DASH tab's "56,193 URLs, newest …" line costs almost nothing."""
+    DASH tab's "N URLs, newest …" line costs almost nothing. An empty one
+    (no snapshot on this machine) has `available` False."""
 
     def __init__(self, entries: list[Entry], path: Path | None) -> None:
         self.path = path
@@ -102,6 +123,11 @@ class Snapshot:
         dates = [e.date_added for e in entries if e.date_added]
         self.newest = max(dates) if dates else ""
         self.oldest = min(dates) if dates else ""
+
+    @property
+    def available(self) -> bool:
+        """True when there is a snapshot with at least one URL to answer from."""
+        return self.count > 0
 
     def _index(self) -> None:
         by_url: dict[str, list[Entry]] = {}
@@ -188,12 +214,10 @@ def is_shared_platform(host: str) -> bool:
 
 # ---------------------------------------------------------------- loading
 def active_path() -> Path | None:
+    """The snapshot on this machine, if --update-urlhaus or --import-urlhaus
+    has made one. netzilla itself ships none."""
     user = user_snapshot_path()
-    if user.exists():
-        return user
-    if BUNDLED.exists():
-        return BUNDLED
-    return None
+    return user if user.exists() else None
 
 
 @lru_cache(maxsize=1)
@@ -231,14 +255,23 @@ def parse_dump(raw: bytes) -> list[Entry]:
                 raise ValueError("The zip archive is empty.")
             raw = archive.read(names[0])
 
-    text = raw.decode("utf-8", "replace").lstrip("﻿")
+    text = raw.decode("utf-8", "replace").lstrip("\ufeff")
     stripped = text.lstrip()
-    if stripped.startswith("{"):
+    if stripped.startswith(("{", "[")):
         return _parse_json_dump(json.loads(stripped))
+    if _looks_like_csv(text):
+        return _parse_csv_export(text)
     return _parse_text_list(text)
 
 
-def _parse_json_dump(data: dict) -> list[Entry]:
+def _parse_json_dump(data) -> list[Entry]:
+    """The JSON dump: {"<id>": [record, ...]}, or a plain list of records
+    that carry their own "id"."""
+    if isinstance(data, list):
+        data = {str(r.get("id", index)): [r] for index, r in enumerate(data)
+                if isinstance(r, dict)}
+    if not isinstance(data, dict):
+        raise ValueError("That JSON file is not a URLhaus dump.")
     entries = []
     for entry_id, records in data.items():
         for record in records if isinstance(records, list) else [records]:
@@ -258,6 +291,71 @@ def _parse_json_dump(data: dict) -> list[Entry]:
             )
     if not entries:
         raise ValueError("No URL records found in that JSON file.")
+    return entries
+
+
+def _csv_header(text: str) -> list[str] | None:
+    """The column names from the CSV export's '# id,dateadded,url,…' line."""
+    for line in text.splitlines()[:40]:
+        line = line.strip()
+        if not line.startswith("#"):
+            if line:
+                break
+            continue
+        names = line.lstrip("#").strip()
+        low = names.lower()
+        if low.startswith("id,") and ",url," in f",{low},":
+            return [n.strip().lower() for n in next(csv.reader([names]))]
+    return None
+
+
+def _looks_like_csv(text: str) -> bool:
+    """The CSV export rather than the plain URL list: it has the column line,
+    or its first record is quoted and has a URL in one of several fields."""
+    if _csv_header(text):
+        return True
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if not line.startswith('"'):
+            return False
+        try:
+            fields = next(csv.reader([line]))
+        except csv.Error:
+            return False
+        return len(fields) >= 5 and any("://" in f for f in fields)
+    return False
+
+
+def _parse_csv_export(text: str) -> list[Entry]:
+    columns = _csv_header(text) or list(CSV_COLUMNS)
+    rows = csv.reader(line for line in text.splitlines()
+                      if line.strip() and not line.lstrip().startswith("#"))
+    entries = []
+    for row in rows:
+        # abuse.ch writes "None" for a field it has no value for.
+        record = dict(zip(columns, ("" if field.strip().lower() in ("none", "null")
+                                    else field.strip() for field in row)))
+        url = record.get("url", "")
+        if "://" not in url:
+            continue
+        tags = record.get("tags", "")
+        entries.append(
+            Entry(
+                id=record.get("id", ""),
+                url=url,
+                url_status=record.get("url_status") or "unknown",
+                threat=record.get("threat") or "malware_download",
+                tags=tuple(t.strip() for t in tags.replace("|", ",").split(",")
+                           if t.strip() and t.strip().lower() != "none"),
+                date_added=record.get("dateadded", "")[:19],
+                last_online=record.get("last_online", "")[:19],
+                reporter=record.get("reporter", ""),
+            )
+        )
+    if not entries:
+        raise ValueError("No URL records found in that CSV file.")
     return entries
 
 
@@ -299,12 +397,65 @@ def import_file(source: Path, destination: Path | None = None) -> int:
     return write_snapshot(entries, destination or user_snapshot_path())
 
 
+class DownloadError(RuntimeError):
+    """A download that failed, with the Auth-Key already taken out of the
+    message."""
+
+
+def _redact(text: str, secret: str) -> str:
+    if not secret:
+        return text
+    for form in {secret, quote(secret, safe="")}:
+        text = text.replace(form, "<your Auth-Key>")
+    return text
+
+
 def update_from_abusech(auth_key: str = "", timeout: float = 180.0) -> int:
-    """Download the current dump from abuse.ch and replace the user snapshot."""
+    """Download abuse.ch's URLhaus export with the user's own Auth-Key and
+    replace the snapshot on this machine. Returns the entry count.
+
+    The key goes in the URL path, as abuse.ch asks, so every message this
+    raises has it taken out, and httpx's own request log is kept quiet."""
+    import logging
+
     import httpx
 
-    headers = {"Auth-Key": auth_key} if auth_key else {}
-    with httpx.Client(timeout=timeout, follow_redirects=True) as client:
-        response = client.get(DOWNLOAD_URL, headers=headers)
-        response.raise_for_status()
+    key = (auth_key or "").strip()
+    if not key:
+        raise DownloadError(
+            "No abuse.ch Auth-Key is set. abuse.ch hands its URLhaus exports "
+            "only to Auth-Key holders: get a free key at "
+            f"{GET_A_KEY}, add it on SETTINGS (F2) or in "
+            "NETZILLA_ABUSECH_AUTH_KEY, then run this again."
+        )
+    url = EXPORT_URL.format(key=quote(key, safe=""))
+    loggers = [logging.getLogger(name) for name in ("httpx", "httpcore")]
+    levels = [logger.level for logger in loggers]
+    for logger in loggers:
+        logger.setLevel(logging.WARNING)
+    try:
+        with httpx.Client(timeout=timeout, follow_redirects=True) as client:
+            response = client.get(url)
+    except httpx.HTTPError as exc:
+        raise DownloadError(_redact(f"{exc.__class__.__name__}: {exc}", key)) from None
+    finally:
+        for logger, level in zip(loggers, levels):
+            logger.setLevel(level)
+    status = response.status_code
+    if status in (401, 403):
+        raise DownloadError(
+            f"abuse.ch turned the Auth-Key down (HTTP {status}). Check it on "
+            f"SETTINGS: TEST KEYS tries it, and {GET_A_KEY} shows yours."
+        )
+    if status == 429:
+        raise DownloadError(
+            "abuse.ch asks for its exports at most once every 5 minutes "
+            "(HTTP 429). Try again in a few minutes."
+        )
+    if status != 200:
+        first = (response.text or "").strip().splitlines()
+        raise DownloadError(
+            f"abuse.ch answered HTTP {status}"
+            + (": " + _redact(first[0][:160], key) if first else ".")
+        )
     return write_snapshot(parse_dump(response.content), user_snapshot_path())

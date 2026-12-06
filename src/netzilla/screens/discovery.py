@@ -35,7 +35,7 @@ class DiscoveryPane(LookupPane):
         "INTERNETDB SCAN shows open ports and known CVEs (Shodan InternetDB, "
         "keyless). HOST PROFILE adds who runs it — ASN, prefix, registry, "
         "abuse contact, location. CVE DETAIL ranks its CVEs by CVSS, EPSS and "
-        "CISA KEV."
+        "CISA KEV. " + nvd.NOTICE
     )
     FIELDS = (
         Field("ip", "IP address", "1.1.1.1"),

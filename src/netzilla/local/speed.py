@@ -11,6 +11,13 @@ tried in order:
   2. the `speedtest-cli` command, run as a subprocess with --json
   3. Ookla's official `speedtest` command, run with --format=json
 
+Ookla's command asks its user to accept Ookla's licence (personal,
+non-commercial use on a personal computer) the first time it runs. That is
+the user's decision, so netzilla never answers it for them: it does not pass
+--accept-license or --accept-gdpr, it gives the command no input, and when
+the licence has not been accepted yet it says how to do that (run
+`speedtest` once in a terminal) instead of running the test.
+
 All three are optional: netzilla runs fine without them, and when none work
 the tab reports exactly why (the real import error, the interpreter netzilla
 is running under, and which commands were searched for) instead of a generic
@@ -176,24 +183,51 @@ def _from_speedtest_cli_dict(
     }
 
 
+OOKLA_LICENCE = (
+    "Ookla's speedtest asks you to accept its licence before its first test "
+    "(personal, non-commercial use; in the EU also a GDPR notice). netzilla "
+    "doesn't accept it for you: run  speedtest  once in a terminal, read the "
+    "terms and type YES, then press OOKLA TEST again. RUN SPEED TEST needs "
+    "no licence."
+)
+
+
+class CommandFailed(RuntimeError):
+    """A speed-test command that failed; `output` is everything it printed."""
+
+    def __init__(self, message: str, output: str = "") -> None:
+        super().__init__(message)
+        self.output = output
+
+
 def _run_json(cmd: list[str]) -> dict:
     # Both CLIs write their JSON as UTF-8, whatever the console's code page.
+    # No stdin: a command that stops to ask a question (Ookla's licence)
+    # reads end-of-file and exits instead of waiting for an answer that the
+    # interface can't give.
     proc = subprocess.run(
         cmd, capture_output=True, text=True, timeout=SUBPROCESS_TIMEOUT,
-        encoding="utf-8", errors="replace",
+        encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
     )
+    output = f"{proc.stderr or ''}\n{proc.stdout or ''}"
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "").strip().splitlines()
-        raise RuntimeError(
+        raise CommandFailed(
             f"{Path(cmd[0]).name} exited with status {proc.returncode}: "
-            + (detail[-1] if detail else "no output")
+            + (detail[-1] if detail else "no output"),
+            output,
         )
     # Ookla can print log lines before the JSON; take the last JSON line.
-    for line in reversed(proc.stdout.strip().splitlines()):
+    for line in reversed((proc.stdout or "").strip().splitlines()):
         line = line.strip()
         if line.startswith("{"):
             return json.loads(line)
-    raise RuntimeError(f"{Path(cmd[0]).name} produced no JSON result")
+    raise CommandFailed(f"{Path(cmd[0]).name} produced no JSON result", output)
+
+
+def _asks_for_licence(output: str) -> bool:
+    low = output.lower()
+    return any(word in low for word in ("license", "licence", "gdpr", "eula"))
 
 
 def _run_cli(say: Callable[[str], None]) -> dict:
@@ -205,9 +239,13 @@ def _run_cli(say: Callable[[str], None]) -> dict:
 def _run_ookla(say: Callable[[str], None]) -> dict:
     cmd = ookla_command()
     say("Running Ookla speedtest — about 30 seconds…")
-    data = _run_json([
-        cmd, "--format=json", "--accept-license", "--accept-gdpr",
-    ])
+    # Never --accept-license / --accept-gdpr: see the module docstring.
+    try:
+        data = _run_json([cmd, "--format=json"])
+    except CommandFailed as exc:
+        if _asks_for_licence(exc.output):
+            raise RuntimeError(OOKLA_LICENCE) from None
+        raise
     server = data.get("server") or {}
     # Ookla reports bandwidth in bytes/second.
     down_bps = (data.get("download") or {}).get("bandwidth", 0) * 8

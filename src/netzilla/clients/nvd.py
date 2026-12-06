@@ -6,6 +6,10 @@ Limit:    5 requests / 30s without a key, 50 / 30s with one
 
 NVD is slow by design and asks clients to pace themselves, so results are
 cached for 12 hours.
+
+NVD's terms of use ask every product that uses its API to show NOTICE
+prominently. netzilla shows it on the tabs that query NVD (THREAT and
+DISCOVERY), in README.md, README.txt and data/THIRD-PARTY-NOTICES.txt.
 """
 
 from __future__ import annotations
@@ -14,6 +18,7 @@ from ..cache import TTL
 from ..services import ApiResult, Services
 
 URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+NOTICE = "This product uses the NVD API but is not endorsed or certified by the NVD."
 
 
 def _headers(services: Services) -> dict:

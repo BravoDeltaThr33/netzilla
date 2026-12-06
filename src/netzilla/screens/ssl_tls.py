@@ -18,7 +18,9 @@ class SSLTLSPane(LookupPane):
         "QUICK CHECK inspects the certificate locally in under a second and "
         "works against internal hosts, by name or by IP. SSL LABS runs the "
         "full graded assessment — slower, public hostnames only, and cached "
-        "for 24 hours."
+        "for 24 hours. It sends the hostname to Qualys SSL Labs, whose servers "
+        "scan it: use it only on sites you have permission to test, under "
+        "Qualys' terms (ssllabs.com/about/terms.html)."
     )
     FIELDS = (
         Field("host", "Hostname or IP", "example.com  or  192.168.1.1"),
@@ -197,6 +199,25 @@ class SSLTLSPane(LookupPane):
 
     async def _labs(self, host: str) -> None:
         await self.begin(f"Requesting SSL Labs assessment for {host}…")
+        # Qualys' terms for open-source tools: say what is sent and to whom,
+        # and show SSL Labs' own messages before any assessment is requested.
+        await self.push(text_panel(self.palette, "Qualys SSL Labs", ssllabs.NOTICE))
+        if ssllabs.cached(self.services, host) is None:
+            self.progress("Fetching SSL Labs' notices…")
+            info = await ssllabs.info(self.services)
+            if not info.ok:
+                await self.finish()
+                await self.push_error(
+                    "SSL Labs",
+                    "SSL Labs' notices could not be fetched, so no assessment "
+                    f"was requested. {info.error or ''}".strip(),
+                )
+                return
+            notes = ssllabs.messages(info.data)
+            if notes:
+                await self.push(text_panel(self.palette, "Messages from SSL Labs",
+                                           "\n".join(notes), subtitle="/info"))
+            self.progress(f"Requesting SSL Labs assessment for {host}…")
         await self.push_warning(
             "This one is slow on purpose",
             "A fresh SSL Labs scan takes one to three minutes. netzilla asks "

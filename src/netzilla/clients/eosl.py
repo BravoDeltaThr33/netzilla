@@ -3,8 +3,14 @@
 Endpoints: GET https://eosl.ai/cell/{part}.txt        (one-line part status)
            GET https://eosl.ai/api/v1/families.json   (index of all families)
            GET https://eosl.ai/api/v1/family/{slug}.json
-Auth:      none — free, and the data is CC BY 4.0. (EOSL.ai's optional
-           attribution key gates nothing, so netzilla does not ask for one.)
+Auth:      none. Keyless lookups are free, one product at a time, up to
+           10 a day per address (50 with EOSL.ai's free key); lists of part
+           numbers need a key from 1 March 2027.
+
+EOSL.ai asks anyone who shows its dates to "credit EOSL.ai and link back", so
+every LIFECYCLE panel built from it says "source: EOSL.ai (eosl.ai)". (Its
+CC BY 4.0 licence covered only the dataset files it published until
+23 November 2026; netzilla never downloaded or ships those.)
 
 Every date carries the URL of the vendor bulletin it came from, which is the
 reason this source survived the trim: the answer is verifiable.

@@ -18,9 +18,11 @@ class ThreatIntelPane(LookupPane):
     DESCRIPTION = (
         "CVE search against the US National Vulnerability Database (keyless), "
         "ranked with FIRST EPSS and CISA KEV · "
-        "URLhaus malware-URL listings (live, with an offline snapshot fallback) · "
+        "URLhaus malware-URL listings (live with your free abuse.ch Auth-Key; "
+        "offline from a snapshot you download with it) · "
         "VirusTotal verdicts for URLs and file hashes. netzilla never uploads "
-        "files — a hash lookup asks whether a file is already known."
+        "files — a hash lookup asks whether a file is already known. "
+        + nvd.NOTICE
     )
     FIELDS = (
         Field(
@@ -219,22 +221,34 @@ class ThreatIntelPane(LookupPane):
         import asyncio
 
         await self.begin("Reading the offline URLhaus snapshot…")
-        rows = await asyncio.to_thread(lambda: urlhaus_offline.snapshot().describe())
+        snap = await asyncio.to_thread(urlhaus_offline.snapshot)
+        rows = await asyncio.to_thread(snap.describe) if snap.available else []
         await self.finish()
+        how = (
+            "    netzilla --update-urlhaus            (downloads it with your Auth-Key)\n"
+            "    netzilla --import-urlhaus FILE       (an export you downloaded yourself;\n"
+            "                                          .csv, .json, .zip or the URL list)"
+        )
+        if not snap.available:
+            await self.push_warning(
+                "No offline URLhaus snapshot yet",
+                "netzilla doesn't ship one: URLhaus data belongs to abuse.ch, whose "
+                "terms let you download it with your own free Auth-Key but not pass "
+                "it on. With the key on SETTINGS (F2), make yours with:\n" + how
+                + "\n\nIt stays on this machine, in netzilla's settings folder.",
+            )
+            return
         await self.push(
             kv_panel(
                 self.palette,
                 "Offline URLhaus snapshot",
                 rows,
-                subtitle="used when the live API is unreachable",
+                subtitle="yours, from abuse.ch · used when the live API is unreachable",
             )
         )
         await self.push_warning(
             "Refreshing it",
-            "The snapshot ages from the day it was captured. To refresh:\n"
-            "    netzilla --update-urlhaus            (downloads with your Auth-Key)\n"
-            "    netzilla --import-urlhaus FILE       (a dump you downloaded yourself;\n"
-            "                                          .json, .zip or the plain-text list)",
+            "The snapshot ages from the day it was downloaded. To refresh:\n" + how,
         )
 
     # ----------------------------------------------------------- virustotal

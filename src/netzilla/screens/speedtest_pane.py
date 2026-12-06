@@ -171,9 +171,14 @@ class SpeedTestPane(LookupPane):
             results = await speed.run_test(progress=self.progress)
         except Exception as exc:
             await self.finish()
+            text = str(exc)
+            if speed.OOKLA_LICENCE in text and "403" not in text:
+                # Only Ookla's CLI was tried, and its licence isn't accepted.
+                await self.push_warning("Ookla's licence first", speed.OOKLA_LICENCE)
+                return
             await self.push_error(
                 "Speed test failed",
-                f"{exc}\n\n"
+                f"{text}\n\n"
                 "'HTTP Error 403: Forbidden' means Ookla's servers refused the "
                 "unofficial speedtest-cli client — this happens periodically. "
                 "Installing Ookla's official CLI "

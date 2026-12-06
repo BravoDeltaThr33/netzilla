@@ -1,13 +1,22 @@
 """Qualys SSL Labs — deep TLS server analysis with an A+ to F grade.
 
-Endpoint: GET https://api.ssllabs.com/api/v3/analyze
-Auth:     none
+Endpoints: GET https://api.ssllabs.com/api/v3/info
+           GET https://api.ssllabs.com/api/v3/analyze
+Auth:      none
 
 SSL Labs runs a real scan, so an uncached assessment takes one to three
 minutes. netzilla asks for a cached result first (fromCache=on) and only
 polls when the scan is genuinely new. Their usage terms ask clients not to
 hammer repeat scans, which is also why the local openssl quick-check exists
 as the fast path on the same tab.
+
+Qualys SSL Labs Terms of Use (v2.2) let free, open-source tools use the API
+if they tell the user about the terms, say that the tool works by sending
+assessment requests to SSL Labs' servers and that the user's information is
+shared with Qualys, and show every message SSL Labs' /info call returns
+before any assessment is requested. NOTICE is that statement; info() and
+messages() fetch and read the messages. The terms also allow assessing only
+sites whose owners have given permission, and only non-commercial use.
 """
 
 from __future__ import annotations
@@ -18,12 +27,49 @@ from ..cache import TTL
 from ..services import ApiResult, Services
 
 URL = "https://api.ssllabs.com/api/v3/analyze"
+INFO_URL = "https://api.ssllabs.com/api/v3/info"
+TERMS_URL = "https://www.ssllabs.com/about/terms.html"
+
+NOTICE = (
+    "SSL LABS GRADE works by sending assessment requests to Qualys SSL Labs' "
+    "servers: the hostname you type, and the request itself, are shared with "
+    "Qualys, whose servers then scan that site. Assess only sites whose owners "
+    "have given you permission. SSL Labs is free for non-commercial use under "
+    f"Qualys' terms: {TERMS_URL}"
+)
 
 GRADE_STATE = {
     "A+": "ok", "A": "ok", "A-": "ok",
     "B": "warn", "C": "warn", "D": "warn",
     "E": "bad", "F": "bad", "T": "bad", "M": "bad",
 }
+
+
+async def info(services: Services) -> ApiResult:
+    """SSL Labs' /info: its engine version and the messages Qualys wants
+    every client to show before it requests an assessment. Kept for an hour,
+    so repeat assessments don't ask again each time."""
+    return await services.fetch(
+        source="ssllabs", url=INFO_URL, cache_key="ssllabs:info", ttl=3600,
+    )
+
+
+def messages(payload: object) -> list[str]:
+    """The messages in an /info answer, as plain lines. A missing or odd
+    field gives an empty list rather than an error."""
+    raw = payload.get("messages") if isinstance(payload, dict) else None
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, list):
+        return []
+    return [str(line).strip() for line in raw
+            if isinstance(line, (str, int, float)) and str(line).strip()]
+
+
+def cached(services: Services, host: str) -> dict | None:
+    """An assessment of `host` this machine already has (no network)."""
+    hit = services.store.get(f"ssllabs:{host}")
+    return hit if isinstance(hit, dict) else None
 
 
 async def analyze(

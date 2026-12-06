@@ -12,6 +12,14 @@ The .exe opens netzilla in its own window (netzilla.window): no terminal,
 no Python to install. Windows tools that netzilla runs (ping, tracert,
 netsh, nslookup…) are part of Windows already.
 
+The .exe holds Python and the libraries netzilla uses, so it must carry
+their licences too. The build writes THIRD-PARTY-NOTICES.txt: netzilla's
+own licence and notices (data/THIRD-PARTY-NOTICES.txt), then the licence
+texts of Python, of every library netzilla needs at run time as installed
+here (from each one's own metadata), of Tcl/Tk and of PyInstaller's
+bootloader. The file goes inside the .exe and beside it in dist, and the
+release carries it next to the .exe.
+
 Run on Linux or macOS it builds a netzilla program for that system instead,
 which is a quick way to check that the build itself works.
 """
@@ -20,6 +28,8 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +37,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "build" / "exe"
+NOTICES = "THIRD-PARTY-NOTICES.txt"
+# A licence file inside a package's metadata: LICENSE, LICENCE.md,
+# COPYING.txt, NOTICE, or anything in a licenses/ folder (PEP 639).
+LICENCE_FILE = re.compile(r"^(licen[cs]e|copying|notice|copyright)", re.I)
 
 # The details Windows shows under the .exe's Properties → Details.
 VERSION_INFO = """\
@@ -57,8 +71,194 @@ if __name__ == "__main__":
 '''
 
 
+# ------------------------------------------------------------ licences
+def runtime_distributions(root: str = "netzilla") -> list:
+    """`root` and every distribution it needs at run time, as installed in
+    this Python: the libraries PyInstaller freezes into netzilla.exe.
+    Requirements that only an extra or another system needs are left out,
+    exactly as pip leaves them out."""
+    from importlib import metadata
+
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name
+
+    found: dict[str, object] = {}
+    queue = [root]
+    while queue:
+        name = canonicalize_name(queue.pop())
+        if name in found:
+            continue
+        try:
+            dist = metadata.distribution(name)
+        except metadata.PackageNotFoundError:
+            continue
+        found[name] = dist
+        for spec in dist.requires or []:
+            requirement = Requirement(spec)
+            if requirement.marker is None or requirement.marker.evaluate({"extra": ""}):
+                queue.append(requirement.name)
+    return [found[name] for name in sorted(found)]
+
+
+def licence_files(dist) -> list[tuple[str, str]]:
+    """(file name, text) of each licence file a distribution's metadata
+    carries, read as the package ships it."""
+    texts = []
+    for path in dist.files or []:
+        parts = path.parts
+        if not parts or not parts[0].endswith(".dist-info"):
+            continue
+        if "licenses" in parts[1:-1] or "license_files" in parts[1:-1] \
+                or (len(parts) == 2 and LICENCE_FILE.match(parts[-1])):
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if text and text.strip():
+                texts.append(("/".join(parts[1:]), text.strip()))
+    return texts
+
+
+def _licence_name(dist) -> str:
+    meta = dist.metadata
+    expression = meta.get("License-Expression")
+    if expression:
+        return expression
+    classifiers = [c.split(" :: ")[-1] for c in meta.get_all("Classifier") or []
+                   if c.startswith("License ::")]
+    if classifiers:
+        return ", ".join(classifiers)
+    first = (meta.get("License") or "").strip().splitlines()
+    return first[0][:60] if first else "see its licence below"
+
+
+def _homepage(dist) -> str:
+    meta = dist.metadata
+    for entry in meta.get_all("Project-URL") or []:
+        label, _, url = entry.partition(",")
+        if label.strip().lower() in ("homepage", "home", "source", "source code",
+                                     "repository", "github"):
+            return url.strip()
+    return (meta.get("Home-page") or "").strip()
+
+
+def python_licence() -> tuple[str, str]:
+    """(where, text) of the licence of the Python that netzilla.exe freezes;
+    on Windows it also covers what Python bundles (OpenSSL, libffi, zlib,
+    bzip2, xz, SQLite, Tcl/Tk…)."""
+    import sysconfig
+
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    for path in (Path(sys.base_prefix) / "LICENSE.txt",
+                 Path(sysconfig.get_paths()["stdlib"]) / "LICENSE.txt",
+                 Path(sys.base_prefix) / "share" / "doc" / f"python{version}" / "copyright"):
+        try:
+            return str(path), path.read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            continue
+    return "", ""
+
+
+def tcl_tk_licences() -> list[tuple[str, str]]:
+    """Tcl's and Tk's license.terms, when this Python has tkinter."""
+    try:
+        import tkinter
+
+        library = Path(tkinter.Tcl().eval("info library"))
+        version = tkinter.Tcl().eval("info tclversion")
+    except Exception:
+        return []
+    found = []
+    for folder, name in ((library, "Tcl"), (library.parent / f"tk{version}", "Tk")):
+        try:
+            found.append((name, (folder / "license.terms").read_text(
+                encoding="utf-8", errors="replace").strip()))
+        except OSError:
+            continue
+    return found
+
+
+def third_party_notices(version: str) -> str:
+    """The whole THIRD-PARTY-NOTICES.txt that goes with netzilla.exe."""
+    from importlib import metadata
+
+    rule = "=" * 76
+    own = (ROOT / "LICENSE").read_text(encoding="utf-8").strip()
+    package = (ROOT / "src" / "netzilla" / "data" / NOTICES).read_text(encoding="utf-8").strip()
+    dists = [d for d in runtime_distributions() if d.metadata["Name"].lower() != "netzilla"]
+    try:
+        dists.append(metadata.distribution("pyinstaller"))
+    except metadata.PackageNotFoundError:
+        pass
+    where, python_text = python_licence()
+    tcl_tk = tcl_tk_licences()
+    python = f"Python {sys.version.split()[0]}"
+
+    lines = [
+        f"netzilla {version}: licences and notices",
+        "=" * len(f"netzilla {version}: licences and notices"),
+        "",
+        "netzilla's licence",
+        "------------------",
+        "",
+        own,
+        "",
+        "",
+        package,
+        "",
+        "",
+        "3. WHAT IS BUILT INTO NETZILLA.EXE",
+        "----------------------------------",
+        "",
+        "netzilla.exe is netzilla frozen with PyInstaller: PyInstaller's",
+        "bootloader (GPL-2.0 with its bootloader exception, which allows this)",
+        "starts the Python interpreter and the libraries below, each under its",
+        "own licence. Their licence texts follow, as each one ships them.",
+        "",
+        f"    {python:<34}PSF-2.0 (with what Python bundles)",
+    ]
+    if tcl_tk:
+        lines.append(f"    {'Tcl/Tk':<34}Tcl/Tk licence (BSD-style)")
+    for dist in dists:
+        label = f"{dist.metadata['Name']} {dist.version}"
+        lines.append(f"    {label:<34}{_licence_name(dist)}")
+    lines.append("")
+    if any("FreeType" in text for dist in dists if dist.metadata["Name"].lower() == "pillow"
+           for _name, text in licence_files(dist)):
+        # The FreeType License asks for this line in the documentation.
+        lines += ["Portions of this software are copyright © The FreeType Project",
+                  "(www.freetype.org). All rights reserved.", ""]
+    if python_text:
+        lines += [rule, f"{python} ({Path(where).name})", rule, "", python_text, ""]
+    else:
+        lines += [rule, python, rule, "",
+                  "Python Software Foundation License Version 2: "
+                  "https://docs.python.org/3/license.html", ""]
+    for name, text in tcl_tk:
+        lines += [rule, f"{name} (license.terms)", rule, "", text, ""]
+    for dist in dists:
+        name = f"{dist.metadata['Name']} {dist.version}"
+        home = _homepage(dist)
+        lines += [rule, name + (f"  {home}" if home else ""), rule, ""]
+        files = licence_files(dist)
+        if not files:
+            lines += [f"No licence file came with this package. Its metadata says: "
+                      f"{_licence_name(dist)}.", ""]
+        for filename, text in files:
+            if len(files) > 1:
+                lines += [f"--- {filename} ---", ""]
+            lines += [text, ""]
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def write_notices(version: str, destination: Path) -> Path:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(third_party_notices(version), encoding="utf-8", newline="\n")
+    return destination
+
+
 def pyinstaller_command(version: str, icon: Path | None, onedir: bool,
-                        windows: bool) -> list[str]:
+                        windows: bool, notices: Path | None = None) -> list[str]:
     command = [
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
         "--name", "netzilla", "--windowed",
@@ -81,6 +281,10 @@ def pyinstaller_command(version: str, icon: Path | None, onedir: bool,
         "--exclude-module", "pytest",
         "--exclude-module", "IPython",
     ]
+    if notices is not None:
+        # The licences of everything inside, at the top of the bundle, where
+        # the self-test looks for them.
+        command += ["--add-data", f"{notices}{os.pathsep}."]
     if icon is not None:
         command += ["--icon", str(icon)]
     if windows:
@@ -125,14 +329,21 @@ def main(argv: list[str] | None = None) -> int:
         icon = WORK / "netzilla.ico"
         save_ico(icon)
 
+    try:
+        notices = write_notices(__version__, WORK / NOTICES)
+    except Exception as error:
+        print(f"Could not write {NOTICES}: {error}", file=sys.stderr)
+        return 1
+
     print(f"Building netzilla {__version__} with PyInstaller…", flush=True)
-    done = subprocess.run(pyinstaller_command(__version__, icon, args.onedir, windows),
-                          cwd=ROOT)
+    done = subprocess.run(pyinstaller_command(__version__, icon, args.onedir, windows,
+                                              notices), cwd=ROOT)
     if done.returncode:
         return done.returncode
     name = "netzilla.exe" if windows else "netzilla"
     built = ROOT / "dist" / ("netzilla" if args.onedir else "") / name
-    print(f"\nBuilt {built}")
+    shutil.copyfile(notices, built.parent / NOTICES)
+    print(f"\nBuilt {built}\nwith {built.parent / NOTICES}")
     return 0
 
 

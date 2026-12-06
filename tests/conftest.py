@@ -14,6 +14,21 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
+def _no_users_urlhaus_snapshot(monkeypatch, tmp_path_factory):
+    """The suite never reads or writes the URLhaus snapshot of whoever runs
+    it (~/.config/netzilla/urlhaus.csv.gz): by default there is none, as on
+    a fresh install, and a test that wants one writes its own."""
+    from netzilla.local import urlhaus_offline
+
+    missing = tmp_path_factory.getbasetemp() / "no-urlhaus" / "urlhaus.csv.gz"
+    monkeypatch.setattr(urlhaus_offline, "user_snapshot_path", lambda: missing)
+    urlhaus_offline.reload()
+    yield
+    missing.unlink(missing_ok=True)   # one a test made, for the next test's sake
+    urlhaus_offline.reload()
+
+
+@pytest.fixture(autouse=True)
 def _no_lan_probes(monkeypatch):
     from netzilla.local import devices
 

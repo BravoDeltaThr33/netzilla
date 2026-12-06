@@ -1,0 +1,163 @@
+netzilla: third-party notices
+=============================
+
+netzilla itself is released under the MIT License (the LICENSE file that
+comes with it). It also ships data that other people made, and it asks free
+online services for answers. This file credits them and carries the notices
+their licences ask for. `netzilla --licenses` prints it.
+
+netzilla.exe carries a longer copy of this file, with the licence of every
+library built into the program added at the end: Python itself, Textual,
+Rich, httpx, Pillow and the rest. The same copy sits beside netzilla.exe on
+each GitHub release, as THIRD-PARTY-NOTICES.txt.
+
+
+1. DATA THAT COMES WITH NETZILLA
+-------------------------------
+
+data/bt_numbers.csv.gz
+    Bluetooth company identifiers and 16-bit service UUIDs (the numbers the
+    Bluetooth SIG assigns), taken from the bluetooth-numbers project, which
+    builds on Nordic Semiconductor's Bluetooth Numbers Database.
+
+    bluetooth-numbers: https://github.com/koenvervloesem/bluetooth-numbers
+
+        MIT License
+
+        Copyright (c) 2022 Koen Vervloesem
+
+        Permission is hereby granted, free of charge, to any person
+        obtaining a copy of this software and associated documentation
+        files (the "Software"), to deal in the Software without
+        restriction, including without limitation the rights to use, copy,
+        modify, merge, publish, distribute, sublicense, and/or sell copies
+        of the Software, and to permit persons to whom the Software is
+        furnished to do so, subject to the following conditions:
+
+        The above copyright notice and this permission notice shall be
+        included in all copies or substantial portions of the Software.
+
+        THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+        EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+        MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+        NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+        BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+        ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+        CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+        SOFTWARE.
+
+    Bluetooth Numbers Database:
+    https://github.com/NordicSemiconductor/bluetooth-numbers-database
+
+        Copyright (c) 2019 - 2020, Nordic Semiconductor ASA
+        All rights reserved.
+
+        Redistribution and use in source and binary forms, with or without
+        modification, are permitted provided that the following conditions
+        are met:
+
+        1. Redistributions of source code must retain the above copyright
+        notice, this list of conditions and the following disclaimer.
+
+        2. Redistributions in binary form must reproduce the above
+        copyright notice, this list of conditions and the following
+        disclaimer in the documentation and/or other materials provided
+        with the distribution.
+
+        3. Neither the name of Nordic Semiconductor ASA nor the names of
+        its contributors may be used to endorse or promote products derived
+        from this software without specific prior written permission.
+
+        THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+        "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+        LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY, AND FITNESS
+        FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL NORDIC
+        SEMICONDUCTOR ASA OR CONTRIBUTORS BELIABLE FOR ANY DIRECT,
+        INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+        (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+        SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+        HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
+        STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+        ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED
+        OF THE POSSIBILITY OF SUCH DAMAGE.
+
+data/oui.csv.gz
+    The IEEE Registration Authority's public MA-L, MA-M and MA-S registries,
+    which name the company each MAC address prefix is assigned to. Source:
+    IEEE, https://standards-oui.ieee.org/ . `netzilla --update-oui`
+    downloads a fresh copy.
+
+data/fonts/
+    JetBrains Mono, the font netzilla's own window draws with. SIL Open Font
+    License 1.1: the licence is data/fonts/OFL.txt, beside the fonts.
+
+data/beast.png, data/beast-fire.png, data/tokyo.png
+    The DASH banner's pictures: part of netzilla, under its MIT License.
+
+URLhaus
+    netzilla ships no URLhaus data. abuse.ch's terms of use let each user
+    download it with their own free Auth-Key, but not pass it on, so
+    `netzilla --update-urlhaus` downloads your own copy, for your own use
+    under abuse.ch's terms: https://abuse.ch/terms-of-use/
+
+
+2. ONLINE SERVICES NETZILLA ASKS
+--------------------------------
+
+netzilla sends what you look up to these services, each under its own terms.
+Several free tiers are for personal or non-commercial use only, so read the
+terms of the ones you use before using netzilla for work.
+
+NVD (THREAT, DISCOVERY), https://nvd.nist.gov/
+    This product uses the NVD API but is not endorsed or certified by the NVD.
+
+Have I Been Pwned (CREDS)
+    Breach data from https://haveibeenpwned.com , licensed under the
+    Creative Commons Attribution 4.0 International License
+    (https://creativecommons.org/licenses/by/4.0/). PWNED PASSWORD uses
+    the Pwned Passwords range API, https://haveibeenpwned.com/Passwords ,
+    and sends only the first five characters of the password's SHA-1 hash.
+
+EOSL.ai (LIFECYCLE)
+    Hardware end-of-sale and end-of-service-life dates from EOSL.ai,
+    https://eosl.ai , each linked to the vendor bulletin it came from.
+
+Qualys SSL Labs (SSL/TLS, SSL LABS GRADE)
+    SSL LABS GRADE works by sending assessment requests to Qualys SSL Labs'
+    servers: the hostname you type is shared with Qualys, and their servers
+    scan that site. Use it only on sites whose owners have given you
+    permission. SSL Labs is free for non-commercial use under the Qualys SSL
+    Labs Terms of Use: https://www.ssllabs.com/about/terms.html . netzilla
+    shows the messages SSL Labs sends before it requests an assessment.
+
+abuse.ch: URLhaus, ThreatFox, Feodo Tracker, SSLBL, MalwareBazaar (THREAT)
+    https://abuse.ch , with your own free Auth-Key, under abuse.ch's terms
+    of use: https://abuse.ch/terms-of-use/
+
+Ookla Speedtest (SPEED, OOKLA TEST)
+    Through speedtest-cli or Ookla's own speedtest CLI, if you install one.
+    Ookla's licence for its CLI is for personal, non-commercial use, and it
+    is yours to accept: netzilla never accepts it on your behalf.
+    https://www.speedtest.net/about/eula
+
+Also asked, each under its own terms:
+    AbuseIPDB          https://www.abuseipdb.com
+    CISA KEV           https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+    Cloudflare         speed test (RUN SPEED TEST) and DNS over HTTPS
+    crt.sh             https://crt.sh
+    endoflife.date     https://endoflife.date
+    FIRST EPSS         https://www.first.org/epss/
+    Google Public DNS  DNS over HTTPS, https://dns.google
+    GreyNoise          https://www.greynoise.io
+    ip-api.com         https://ip-api.com (free for non-commercial use)
+    IPLogs             https://iplogs.com
+    MAC Vendors        https://macvendors.com
+    OutageDeck         https://outagedeck.com
+    Quad9              DNS over HTTPS, https://www.quad9.net
+    RDAP               https://rdap.org and the registries it points to
+    RIPEstat           https://stat.ripe.net (RIPE NCC)
+    Shodan InternetDB  https://internetdb.shodan.io
+    VirusTotal         https://www.virustotal.com
+
+netzilla is not affiliated with or endorsed by any of these services. Their
+names are used only to say where an answer came from.

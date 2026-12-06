@@ -363,10 +363,20 @@ def test_urlhaus_live_sends_auth_key_and_form(tmp_path):
     assert seen == {"auth": "test-abusech", "form": {"host": ["bad.example"]}}
 
 
-def test_urlhaus_falls_back_to_snapshot_when_api_fails(tmp_path):
+def _own_snapshot(tmp_path, monkeypatch):
+    """A snapshot of the user's own, as --update-urlhaus would write it
+    (netzilla ships none since 4.9.4)."""
+    path = tmp_path / "urlhaus.csv.gz"
+    monkeypatch.setattr(urlhaus_offline, "user_snapshot_path", lambda: path)
+    urlhaus_offline.write_snapshot(urlhaus_offline._parse_json_dump(DUMP), path)
+    return path
+
+
+def test_urlhaus_falls_back_to_snapshot_when_api_fails(tmp_path, monkeypatch):
     def handler(request):
         raise httpx.ConnectError("unreachable")
 
+    _own_snapshot(tmp_path, monkeypatch)
     known = next(iter(urlhaus_offline.snapshot().by_host))
     services = make_services(tmp_path, handler)
     result = run(urlhaus.check_host(services, known))
@@ -375,10 +385,11 @@ def test_urlhaus_falls_back_to_snapshot_when_api_fails(tmp_path):
     assert int(result.data["url_count"]) >= 1
 
 
-def test_urlhaus_offline_mode_never_calls_the_api(tmp_path):
+def test_urlhaus_offline_mode_never_calls_the_api(tmp_path, monkeypatch):
     def handler(request):  # pragma: no cover
         raise AssertionError("network used in offline mode")
 
+    _own_snapshot(tmp_path, monkeypatch)
     services = make_services(tmp_path, handler, offline=True)
     result = run(urlhaus.check_url(services, "http://definitely-not-listed.invalid/"))
     assert result.ok and result.data["query_status"] == "no_results"
@@ -410,10 +421,11 @@ DUMP = {
 }
 
 
-def test_bundled_snapshot_is_present_and_loads():
+def test_users_own_snapshot_loads(tmp_path, monkeypatch):
+    _own_snapshot(tmp_path, monkeypatch)
     snap = urlhaus_offline.snapshot()
-    assert snap.count > 1000
-    assert snap.newest
+    assert snap.count == 1 and snap.available
+    assert snap.newest.startswith("2026-09-19")
 
 
 @pytest.mark.parametrize("wrap", ["json", "zip", "text"])

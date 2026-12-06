@@ -9,7 +9,7 @@ Twenty-one tabs, seventeen dark colour themes, **free and open data sources
 only**, and zero setup to start using most of it. Runs on **Linux, macOS and
 Windows**, in a terminal or in a window of its own (`netzilla.exe` on
 Windows), with pixel graphs wherever the terminal can draw them and clean
-text everywhere else. **Version 4.9.3.**
+text everywhere else. **Version 4.9.4.**
 
 ![LIVE AIR in kitty — every Wi-Fi network graphed live](docs/showcase/live-air.gif)
 
@@ -17,6 +17,19 @@ text everywhere else. **Version 4.9.3.**
 troubleshooting tip, and what changed in each release.
 
 ## What's new in 4.9
+
+**4.9.4** keeps netzilla within the licences and terms of everything it
+uses. It no longer ships a copy of the URLhaus database, because abuse.ch's
+terms don't allow passing it on: `netzilla --update-urlhaus` downloads your
+own with your free abuse.ch Auth-Key, through abuse.ch's new keyed export.
+SSL LABS GRADE shows Qualys' terms and SSL Labs' own messages before it asks
+for an assessment, and says the hostname goes to Qualys. OOKLA TEST no
+longer accepts Ookla's licence for you. THREAT, DISCOVERY, CREDS and
+LIFECYCLE credit the NVD, Have I Been Pwned and EOSL.ai as each asks.
+`netzilla --licenses` prints the notices for the data netzilla ships and the
+services it asks, and netzilla.exe carries the licences of Python and every
+library inside it, also beside it on each release as
+`THIRD-PARTY-NOTICES.txt`.
 
 **4.9.3** puts DASH's panels in a new order: NETWORK and its live NETWORK
 PULSE graphs (now two rows taller) share the top row, THIS MACHINE, TERMINAL
@@ -144,7 +157,7 @@ Then, on any of them:
 
 ```bash
 cd ~/Downloads
-tar -xzf netzilla-4.9.3.tar.gz   # or: git clone https://github.com/BravoDeltaThr33/netzilla
+tar -xzf netzilla-4.9.4.tar.gz   # or: git clone https://github.com/BravoDeltaThr33/netzilla
 cd netzilla
 pipx install .                   # upgrading: pipx install --force . (settings are kept)
 netzilla                         # opens on DASH
@@ -357,7 +370,15 @@ Labs, crt.sh, RIPEstat, Team Cymru, NVD, CISA KEV, FIRST EPSS, abuse.ch
 macvendors.com, EOSL.ai, endoflife.date, OutageDeck, Cloudflare's speed-test
 endpoints and Have I Been Pwned, plus the local tools. README.txt §6 lists
 each one's limits. Responses are cached in SQLite, so repeat lookups cost no
-quota.
+quota. Several free tiers (IP-API, VirusTotal's public API, Shodan
+InternetDB, abuse.ch, Qualys SSL Labs, Ookla) are for personal or
+non-commercial use only, so read their terms before using netzilla for work.
+
+netzilla ships no URLhaus data. With your abuse.ch Auth-Key saved,
+`netzilla --update-urlhaus` downloads your own offline copy, which URLhaus
+lookups fall back to when the live API can't be reached. SSL LABS GRADE
+sends the hostname you type to Qualys SSL Labs, whose servers scan the site:
+use it only on sites you have permission to test.
 
 ## Running the tests
 
@@ -366,7 +387,7 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-1131 tests, all offline: recorded or mocked responses, a fake terminal, macOS
+1170 tests, all offline: recorded or mocked responses, a fake terminal, macOS
 and Windows faked with their tools' recorded output and the Windows API
 structures built byte by byte, and fake DNS servers, sockets and Windows
 console. They press every button on every tab and every documented key, in
@@ -385,6 +406,25 @@ attacks anyone's network; DEVICES, PORTS and PACKETS are for networks you run.
 
 ## License
 
-MIT. netzilla is an independent project and isn't affiliated with, endorsed
-by, or sponsored by any of the data providers it queries. Only scan or
-enumerate infrastructure you own or are explicitly authorized to test.
+MIT. Some of what netzilla ships and asks has licences of its own:
+`netzilla --licenses` prints them all, and each release carries
+`THIRD-PARTY-NOTICES.txt` beside `netzilla.exe` with the licences of Python
+and every library inside it.
+
+- Bluetooth company identifiers and service UUIDs come from
+  [bluetooth-numbers](https://github.com/koenvervloesem/bluetooth-numbers)
+  (MIT), built on Nordic Semiconductor's
+  [Bluetooth Numbers Database](https://github.com/NordicSemiconductor/bluetooth-numbers-database)
+  (BSD-3-Clause).
+- The MAC vendor table is the [IEEE](https://standards-oui.ieee.org/)
+  Registration Authority's public registry.
+- This product uses the NVD API but is not endorsed or certified by the NVD.
+- Breach data from [Have I Been Pwned](https://haveibeenpwned.com), under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Hardware lifecycle dates from [EOSL.ai](https://eosl.ai).
+- SSL LABS GRADE uses Qualys SSL Labs under the
+  [Qualys SSL Labs Terms of Use](https://www.ssllabs.com/about/terms.html).
+
+netzilla is an independent project and isn't affiliated with, endorsed by,
+or sponsored by any of the data providers it queries. Only scan or enumerate
+infrastructure you own or are explicitly authorized to test.

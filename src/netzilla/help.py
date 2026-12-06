@@ -261,13 +261,19 @@ HELP: dict[str, dict[str, ToolHelp]] = {
         "labs": H(
             "Type a public hostname (SSL Labs grades names, not IPs). Runs "
             "Qualys SSL Labs' full graded assessment (protocols, ciphers, known "
-            "vulns). Results are cached 24 h.",
+            "vulns). The hostname goes to Qualys, whose servers scan the site. "
+            "Results are cached 24 h.",
             uses=(
-                "Prove to an auditor a site scores A or better.",
-                "Check a load balancer after a cipher-suite change.",
+                "Prove to an auditor that your site scores A or better.",
+                "Check your load balancer after a cipher-suite change.",
             ),
-            targets=("ssllabs.com", "github.com", "badssl.com"),
-            note="First scan of a host takes 1–3 minutes. Public hosts only — "
+            targets=(
+                "your own public site, e.g. www.yourdomain.com",
+                "a site your organisation runs and lets you test",
+            ),
+            note="Qualys' terms allow assessing only sites whose owners have "
+                 "given you permission, for non-commercial use; netzilla shows "
+                 "their notices first. First scan of a host takes 1–3 minutes. "
                  "SSL Labs refuses a few reserved names such as example.com.",
         ),
         "openssl": H(
@@ -388,8 +394,8 @@ HELP: dict[str, dict[str, ToolHelp]] = {
         ),
         "urlhaus": H(
             "Type a full URL or a bare host. Checks abuse.ch URLhaus for "
-            "malware-distribution listings. Falls back to the offline snapshot "
-            "if the API is unreachable.",
+            "malware-distribution listings. Falls back to your offline snapshot "
+            "(netzilla --update-urlhaus) if the API is unreachable.",
             uses=(
                 "Is the link in this phishing email serving malware?",
                 "Has a compromised site of ours been listed?",
@@ -444,8 +450,9 @@ HELP: dict[str, dict[str, ToolHelp]] = {
                  "internal URLs or links with tokens in them.",
         ),
         "snapshot": H(
-            "No input needed. Shows the age and size of the bundled offline "
-            "URLhaus database, and how to refresh it.",
+            "No input needed. Shows the age and size of the offline URLhaus "
+            "database you downloaded, or how to download one with your free "
+            "abuse.ch Auth-Key (netzilla ships none: abuse.ch's terms).",
             uses=("Check how stale your offline fallback is before relying on it.",),
         ),
     },
@@ -1044,8 +1051,9 @@ HELP: dict[str, dict[str, ToolHelp]] = {
                 "A second opinion when the built-in test looks odd.",
             ),
             note="Needs speedtest-cli (pipx inject netzilla speedtest-cli) or "
-                 "Ookla's official 'speedtest' CLI. It saturates the link while "
-                 "running.",
+                 "Ookla's official 'speedtest' CLI. Ookla's CLI asks you to accept "
+                 "its licence once: run 'speedtest' in a terminal first. It "
+                 "saturates the link while running.",
         ),
     },
     # ------------------------------------------------------------ DIAG
