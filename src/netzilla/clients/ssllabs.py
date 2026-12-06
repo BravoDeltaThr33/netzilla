@@ -67,7 +67,10 @@ def messages(payload: object) -> list[str]:
 
 
 def cached(services: Services, host: str) -> dict | None:
-    """An assessment of `host` this machine already has (no network)."""
+    """An assessment of `host` this machine already has (no network). None
+    in work mode: a stored assessment is still SSL Labs' answer."""
+    if services.work_mode_block("ssllabs") is not None:
+        return None
     hit = services.store.get(f"ssllabs:{host}")
     return hit if isinstance(hit, dict) else None
 
@@ -85,6 +88,9 @@ async def analyze(
     `progress` is an optional callable taking a status string, so the UI can
     show what the scan is doing while it waits.
     """
+    blocked = services.work_mode_block("ssllabs")
+    if blocked is not None:
+        return blocked
     cache_key = f"ssllabs:{host}"
     cached = services.store.get(cache_key)
     if cached is not None:

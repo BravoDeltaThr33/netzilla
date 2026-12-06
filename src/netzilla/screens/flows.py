@@ -3,8 +3,9 @@
 A monitor of this machine's own network activity: which sockets are open, who
 they talk to, on what service, and how hard the interfaces are working.
 CONNECTIONS lists them; TALKERS ranks remote hosts and resolves the external
-ones to ASN and geolocation; SERVICES breaks traffic down by application;
-WATCH refreshes live; BLACKLIST flags connections to a list you supply.
+ones to ASN and geolocation (IP-API; in work mode, the AS and country from
+Team Cymru over DNS); SERVICES breaks traffic down by application; WATCH
+refreshes live; BLACKLIST flags connections to a list you supply.
 
 For packets on the wire rather than sockets on this host, that is the CAPTURE
 tab — SAVE PCAP here hands straight to it.
@@ -19,7 +20,7 @@ from textual.widgets import Static
 
 from .. import hostos
 from ..clients import ip_api
-from ..local import devices, flows, netif
+from ..local import cymru, devices, flows, netif
 from ..render import kv_panel, table_panel, text_panel, verdict_line
 from ..validators import ValidationError
 from .base import Action, Field, LookupPane
@@ -154,7 +155,8 @@ class FlowPane(LookupPane):
                 ["Remote host", "Hostname", "Conns", "Ports", "Owner",
                  "Location / device", "Process"],
                 enriched,
-                subtitle="external: ASN + geo (ip-api) + reverse DNS · LAN: vendor + name + device",
+                subtitle=(f"external: {self._geo_source()} + reverse DNS · "
+                          "LAN: vendor + name + device"),
             )
         )
 
@@ -211,7 +213,22 @@ class FlowPane(LookupPane):
             ])
         return rows
 
+    def _ip_api_off(self) -> bool:
+        """Whether work mode has turned IP-API off. Like the lookup itself,
+        it never lets a missing or odd services object stop TALKERS."""
+        try:
+            return self.services.work_mode_block("ip-api") is not None
+        except Exception:
+            return False
+
+    def _geo_source(self) -> str:
+        if self._ip_api_off():
+            return "AS + country (Team Cymru; IP-API is off in work mode)"
+        return "ASN + geo (ip-api)"
+
     async def _geo(self, ip: str) -> tuple[str, str, str]:
+        if self._ip_api_off():
+            return await self._cymru_geo(ip)
         try:
             result = await ip_api.lookup(self.services, ip)
         except Exception:
@@ -225,6 +242,24 @@ class FlowPane(LookupPane):
             part for part in (data.get("city"), data.get("countryCode")) if part
         )
         return asn, org[:22], location
+
+    async def _cymru_geo(self, ip: str) -> tuple[str, str, str]:
+        """Work mode's stand-in for IP-API: the origin AS, its holder and the
+        country from Team Cymru's DNS records (no city)."""
+        try:
+            origin, _why = await cymru.lookup_ip(ip)
+        except Exception:
+            return "", "", ""
+        if not origin or not origin.get("asns"):
+            return "", "", ""
+        number = int(origin["asns"][0])
+        holder = ""
+        try:
+            named, _why = await cymru.lookup_asn(number)
+            holder = (named or {}).get("holder") or ""
+        except Exception:
+            pass
+        return f"AS{number}", holder[:22], origin.get("country") or ""
 
     # ------------------------------------------------------------ services
     async def _services(self) -> None:
@@ -431,7 +466,8 @@ class FlowPane(LookupPane):
                      "uses too.")
         rows += [
             ("Readable right now", f"{len(conns)} sockets" if not error else error),
-            ("Geo/ASN source", "ip-api (keyless, 45 req/min)"),
+            ("Geo/ASN source", "Team Cymru over DNS (work mode: IP-API is off)"
+             if self._ip_api_off() else "ip-api (keyless, 45 req/min)"),
             ("PCAP export", "use the CAPTURE tab's SAVE PCAP"),
         ]
         await self.push(

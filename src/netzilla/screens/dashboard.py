@@ -5,7 +5,8 @@ Everything it shows at start-up is local, and the slow parts (reading the
 offline URLhaus snapshot you downloaded, if any, the 54,000-prefix OUI table,
 looking for a speed-test backend) run in a background thread after the first
 frame is on screen — netzilla never makes you wait for its own bookkeeping. REFRESH adds
-the one network fact DASH can't know locally: your public IP.
+the one network fact DASH can't know locally: your public IP (from IP-API, so
+not in work mode, which DATA & CACHE shows).
 
 The panels sit side by side in as many columns as the window has room for
 (three on a wide terminal, two on a medium one, one on a narrow one), so the
@@ -19,8 +20,8 @@ WezTerm through Sixel) the banner is redrawn in pixels — lit tubes in the
 theme's colours, with a phosphor glow — and the NETWORK PULSE graphs are drawn
 as images. When the window has room, the title has a picture either side
 (graphics/banner.py): on the left a horned beast breathing a storm of energy
-at it, on the right Tokyo at night — as part of the banner image, or as
-sextant characters in any other terminal. The breath is alive: while the
+at it, on the right a city skyline at night — as part of the banner image, or
+as sextant characters in any other terminal. The breath is alive: while the
 banner is on screen, its cells step through a loop of frames (FIRE_EVERY
 apart), the colours rolling out from the jaws. With Sixel each frame is laid
 over the banner image as a picture of its own (every other frame, to keep
@@ -36,6 +37,7 @@ from rich.text import Text
 from textual.containers import Vertical, VerticalScroll
 from textual.widgets import Static
 
+from .. import workmode
 from ..clients import ip_api
 from ..config import CREDENTIAL_FIELDS
 from ..graphics import banner as banner_art
@@ -225,11 +227,30 @@ def _used_fraction(usage: str) -> float:
         return 0.0
 
 
+def mode_text(services, palette) -> Text:
+    """DATA & CACHE's last row: work mode and offline mode on one line, so
+    the panel stays six lines tall."""
+    text = Text()
+    if services.work_mode:
+        text.append(f"on · {len(workmode.SERVICES)} services off", style=palette.warning)
+    else:
+        text.append("off", style=palette.muted)
+    if services.offline:
+        text.append(" · offline", style=palette.warning)
+    return text
+
+
 class DashboardPane(LookupPane):
     PANE_TITLE = "NETZILLA // SYSTEM OVERVIEW"
     DESCRIPTION = (
         "REFRESH re-reads everything and adds your public IP (one call to "
         "ip-api.com) · QUOTA ONLY re-reads the API counters."
+    )
+    # Work mode leaves ip-api.com out of REFRESH, and the line above the
+    # buttons says so (_describe, on mount and when work mode is switched).
+    WORK_MODE_DESCRIPTION = (
+        "REFRESH re-reads everything but your public IP (IP-API is off in work "
+        "mode) · QUOTA ONLY re-reads the API counters."
     )
     FIELDS = ()
     ACTIONS = (
@@ -268,6 +289,7 @@ class DashboardPane(LookupPane):
             yield Static("", classes="result-panel", id="dash-row-3")
 
     async def on_mount(self) -> None:
+        self._describe()
         self.call_after_refresh(self._draw_logo)
         self._tagline()
         self._say("Reading this machine…", busy=True)
@@ -501,8 +523,12 @@ class DashboardPane(LookupPane):
         self._say("Checking this machine, its tools and network…", busy=True)
         await self._gather()
         self._render_rows()
-        self._say("Resolving your public IP via IP-API…", busy=True)
-        self._public = await ip_api.lookup(self.services, "")
+        blocked = self.services.work_mode_block("ip-api")
+        if blocked is None:
+            self._say("Resolving your public IP via IP-API…", busy=True)
+            self._public = await ip_api.lookup(self.services, "")
+        else:
+            self._public = blocked
         self._refreshed_at = time.strftime("%H:%M:%S")
         self._render_rows()
         self._say(f"Refreshed at {self._refreshed_at}. " + self._idle_hint())
@@ -608,7 +634,11 @@ class DashboardPane(LookupPane):
                 parts.append(f"{wifi['rx_bitrate']:g} Mb/s")
             rows.append(("Wi-Fi", " · ".join(str(p) for p in parts)))
         public = self._public
-        if public is None:
+        if self.services.work_mode_block("ip-api") is not None:
+            # Also after REFRESH answered before work mode was switched on.
+            public = self.services.work_mode_block("ip-api")
+            rows.append(("Public IP", Text("off in work mode (IP-API)", style=palette.muted)))
+        elif public is None:
             rows.append(("Public IP", Text("press REFRESH", style=palette.muted)))
         elif public.ok:
             data = public.data or {}
@@ -621,8 +651,11 @@ class DashboardPane(LookupPane):
         else:
             rows.append(("Public IP", Text(f"unavailable — {public.error or 'no answer'}",
                                            style=palette.warning)))
-        subtitle = (f"public IP {'cached' if public is not None and public.ok and public.cached else 'live'}"
-                    f" · {self._refreshed_at}" if self._refreshed_at else "local")
+        if workmode.is_block(public):
+            subtitle = "local · work mode"
+        else:
+            subtitle = (f"public IP {'cached' if public is not None and public.ok and public.cached else 'live'}"
+                        f" · {self._refreshed_at}" if self._refreshed_at else "local")
         return kv_panel(palette, "Network", rows, subtitle=subtitle)
 
     def _terminal_panel(self):
@@ -683,8 +716,11 @@ class DashboardPane(LookupPane):
             row = [left[0], status(left[1])]
             row += [right[0], status(right[1])] if right else ["", ""]
             rows.append(row)
-        ookla = (Text("✔ available", style=palette.success) if self._facts.get("speed_ok")
-                 else Text("optional", style=palette.muted))
+        if self.services.work_mode_block("ookla") is not None:
+            ookla = Text("work mode", style=palette.muted)   # fits the column
+        else:
+            ookla = (Text("✔ available", style=palette.success) if self._facts.get("speed_ok")
+                     else Text("optional", style=palette.muted))
         rows.append(["speed test", Text("✔ built in", style=palette.success),
                      "Ookla CLI", ookla])
         missing = [name for name, present in tools if not present]
@@ -701,9 +737,17 @@ class DashboardPane(LookupPane):
             word, colour = SOURCE_WORDS[config.credential_source(spec.key)]
             if not spec.required and colour == "warning":
                 colour = "muted"
-            rows.append([spec.service, Text(word, style=getattr(palette, colour)),
-                         UNLOCKS.get(spec.key, "")])
-        missing = [f.service for f in CREDENTIAL_FIELDS if f.required and not config.has(f.key)]
+            source = workmode.CREDENTIAL_SOURCES.get(spec.key)
+            if source and self.services.work_mode_block(source) is not None:
+                unlocks = Text("off · work mode", style=palette.muted)
+                if colour == "warning":
+                    colour = "muted"        # nothing to unlock in work mode
+            else:
+                unlocks = UNLOCKS.get(spec.key, "")
+            rows.append([spec.service, Text(word, style=getattr(palette, colour)), unlocks])
+        missing = [f.service for f in CREDENTIAL_FIELDS if f.required and not config.has(f.key)
+                   and self.services.work_mode_block(
+                       workmode.CREDENTIAL_SOURCES.get(f.key, "")) is None]
         subtitle = (f"{len(missing)} not set · every tab still works · F2 to add"
                     if missing else "all free accounts · F2 to change")
         return table_panel(palette, "API keys", ["Service", "Key", "Unlocks"], rows,
@@ -714,8 +758,11 @@ class DashboardPane(LookupPane):
         count, newest = self._facts.get("snapshot", (0, ""))
         # netzilla ships no URLhaus data (abuse.ch's terms); the user downloads
         # their own with their Auth-Key.
-        snap_text = (f"{count:,} URLs, newest {newest[:10]}" if count
-                     else "none yet · --update-urlhaus")
+        if self.services.work_mode_block("urlhaus") is not None:
+            snap_text = Text("not used in work mode", style=self.palette.muted)
+        else:
+            snap_text = (f"{count:,} URLs, newest {newest[:10]}" if count
+                         else "none yet · --update-urlhaus")
         oui_count = self._facts.get("oui")
         from ..render import short_path
 
@@ -728,8 +775,22 @@ class DashboardPane(LookupPane):
             ("URLhaus snapshot", snap_text),
             ("Vendor table", f"{oui_count:,} prefixes" if oui_count else None),
             ("Cache", f"{'on' if store.enabled else 'off'} · {store.cache_size():,} answers"),
-            ("Offline mode", self.services.offline),
+            ("Work mode", mode_text(self.services, self.palette)),
         ], subtitle="SETTINGS to edit")
+
+    def refresh_work_mode(self) -> None:
+        """Work mode was switched (SETTINGS, the command palette)."""
+        self._describe()
+        if self._facts:
+            self._render_rows()
+
+    def _describe(self) -> None:
+        """The line above the buttons: REFRESH asks ip-api.com only outside
+        work mode."""
+        text = (self.WORK_MODE_DESCRIPTION if self.services.work_mode
+                else self.DESCRIPTION)
+        for line in self.query(".pane-desc").results(Static):
+            line.update(text)
 
     def _quota_panel(self, limit: int | None = 5):
         """The API quota: on the overview, the five that matter most right now

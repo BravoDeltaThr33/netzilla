@@ -30,6 +30,9 @@ def _auth(services: Services) -> str:
 
 # --------------------------------------------------------------- ThreatFox
 async def threatfox(services: Services, ioc: str) -> ApiResult:
+    blocked = services.work_mode_block("threatfox")
+    if blocked is not None:
+        return blocked
     key = _auth(services)
     if not key:
         return ApiResult.failure(
@@ -90,6 +93,9 @@ def threatfox_verdict(payload: dict) -> tuple[str, str]:
 
 # ------------------------------------------------------------ MalwareBazaar
 async def malwarebazaar(services: Services, file_hash: str) -> ApiResult:
+    blocked = services.work_mode_block("malwarebazaar")
+    if blocked is not None:
+        return blocked
     key = _auth(services)
     if not key:
         return ApiResult.failure(

@@ -2,7 +2,8 @@
 breath alive.
 
   * the city beside DASH's title is a picture shipped with netzilla
-    (data/tokyo.png), coloured from the theme like the beast
+    (data/tokyo.png; data/skyline.png since 4.9.6), coloured from the theme
+    like the beast
   * the breath rolls through the theme's own bright colours in waves from
     the jaws, its brightness rippling: a seamless loop of FIRE_FRAMES frames
   * in kitty and Ghostty the breath's cells are a separate small image per
@@ -45,7 +46,7 @@ def test_version_is_4_5():
 def test_the_city_and_the_breath_ship_with_netzilla():
     from PIL import Image
 
-    for name in ("tokyo.png", "beast-fire.png", "beast.png"):
+    for name in (banner.PICTURES["city"].file, "beast-fire.png", "beast.png"):
         path = banner.DATA / name
         assert path.is_file(), name
         with Image.open(path) as picture:

@@ -93,7 +93,7 @@ data/fonts/
     JetBrains Mono, the font netzilla's own window draws with. SIL Open Font
     License 1.1: the licence is data/fonts/OFL.txt, beside the fonts.
 
-data/beast.png, data/beast-fire.png, data/tokyo.png
+data/beast.png, data/beast-fire.png, data/skyline.png
     The DASH banner's pictures: part of netzilla, under its MIT License.
 
 URLhaus

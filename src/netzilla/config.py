@@ -143,6 +143,9 @@ class Config:
     timeout_seconds: float = 12.0
     cache_enabled: bool = True
     user_agent: str = DEFAULT_USER_AGENT
+    # Work mode (workmode.py): the services whose free use is personal or
+    # non-commercial only are switched off.
+    work_mode: bool = False
     # [display]
     graphics: str = "auto"
     notify: bool = True          # desktop notification when a long run ends
@@ -191,6 +194,7 @@ class Config:
             except (TypeError, ValueError):
                 pass
             cfg.cache_enabled = bool(general.get("cache_enabled", cfg.cache_enabled))
+            cfg.work_mode = _flag(general.get("work_mode"), cfg.work_mode)
             agent = str(general.get("user_agent") or "").strip()
             if agent and not _OLD_DEFAULT_AGENT.match(agent):
                 cfg.user_agent = agent
@@ -227,6 +231,7 @@ class Config:
             "general": {
                 "timeout_seconds": self.timeout_seconds,
                 "cache_enabled": self.cache_enabled,
+                "work_mode": bool(self.work_mode),
             },
             "display": {
                 "graphics": self.graphics if self.graphics in GRAPHICS_MODES else "auto",
@@ -289,6 +294,22 @@ class Config:
     @property
     def cache_path(self) -> Path:
         return self.path.parent / "cache.sqlite3"
+
+
+def _flag(value, default: bool) -> bool:
+    """A true/false setting from a hand-edited file: true, "yes", "on" and 1
+    count as on; anything unreadable keeps the default."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        word = value.strip().lower()
+        if word in ("true", "yes", "on", "1"):
+            return True
+        if word in ("false", "no", "off", "0"):
+            return False
+    return default
 
 
 def _toml_value(value) -> str:

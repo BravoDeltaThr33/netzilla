@@ -3,7 +3,7 @@ file-hash verdicts."""
 
 from __future__ import annotations
 
-from .. import hostos
+from .. import hostos, workmode
 from ..clients import abusech, crtsh, epss, kev, nvd, rdap, urlhaus, virustotal
 from ..local import urlhaus_offline
 from ..render import group, kv_panel, table_panel, verdict_line
@@ -11,6 +11,7 @@ from ..validators import (
     ValidationError, valid_domain, valid_host, valid_ip, valid_keyword, valid_url,
 )
 from .base import Action, Field, LookupPane
+from .confirm import ConfirmPrompt
 
 
 class ThreatIntelPane(LookupPane):
@@ -220,6 +221,13 @@ class ThreatIntelPane(LookupPane):
     async def _snapshot_info(self) -> None:
         import asyncio
 
+        blocked = self.services.work_mode_block("urlhaus")
+        if blocked is not None:
+            # The snapshot is URLhaus data too: not read in work mode.
+            await self.begin()
+            await self.finish()
+            await self.push_warning("URLhaus snapshot", blocked.error or "")
+            return
         await self.begin("Reading the offline URLhaus snapshot…")
         snap = await asyncio.to_thread(urlhaus_offline.snapshot)
         rows = await asyncio.to_thread(snap.describe) if snap.available else []
@@ -231,11 +239,13 @@ class ThreatIntelPane(LookupPane):
         )
         if not snap.available:
             await self.push_warning(
-                "No offline URLhaus snapshot yet",
-                "netzilla doesn't ship one: URLhaus data belongs to abuse.ch, whose "
-                "terms let you download it with your own free Auth-Key but not pass "
-                "it on. With the key on SETTINGS (F2), make yours with:\n" + how
-                + "\n\nIt stays on this machine, in netzilla's settings folder.",
+                "No offline URLhaus snapshot yet — how to add URLhaus",
+                "netzilla doesn't ship URLhaus data: it belongs to abuse.ch, whose "
+                "terms let you download it with your own free Auth-Key but not "
+                "pass it on. To add it:\n\n" + urlhaus_offline.SETUP_STEPS
+                + "\n\nThe snapshot stays on this machine, in netzilla's settings "
+                "folder. It is for your own not-for-profit use under abuse.ch's "
+                "terms, so work mode turns it off.",
             )
             return
         await self.push(
@@ -267,6 +277,25 @@ class ThreatIntelPane(LookupPane):
 
     async def _vt_submit(self, raw: str) -> None:
         target = valid_url(raw)
+        blocked = virustotal.submit_blocker(self.services)
+        if blocked is not None:
+            # Work mode, or no key: nothing to ask about.
+            await self.begin()
+            await self.finish()
+            await self.push_error("VirusTotal submission", blocked.error or "")
+            return
+        await self.begin("Waiting for your answer — nothing has been sent yet…")
+        confirmed = await self.app.push_screen_wait(ConfirmPrompt(
+            "SUBMIT TO VIRUSTOTAL?",
+            f"{target}\n\n{virustotal.SUBMIT_WARNING}\n\nThe scan takes about "
+            "a minute and uses at least 2 of your 4 VirusTotal requests a minute.",
+            confirm="SUBMIT",
+        ))
+        if not confirmed:
+            await self.finish()
+            await self.push_warning("Not submitted",
+                                    "Nothing was sent to VirusTotal.")
+            return
         await self.begin(f"Submitting {target} to VirusTotal for scanning…")
         result = await virustotal.submit_url(self.services, target, progress=self.progress)
         await self.finish()
@@ -405,11 +434,16 @@ class ThreatIntelPane(LookupPane):
                 events.append((first[:10], "First ThreatFox IOC"))
 
         events.sort(key=lambda e: e[0])
+        off = [name for name, result in (("URLhaus", uh), ("ThreatFox", tf))
+               if workmode.is_block(result)]
+        off_note = (workmode.and_list(off) + (" is" if len(off) == 1 else " are")
+                    + " off in work mode, so the threat feeds aren't in it.") if off else ""
         if not events:
+            asked = "RDAP or crt.sh" if len(off) == 2 else "RDAP, crt.sh, URLhaus or ThreatFox"
             await self.push_warning(
                 "No dated signals",
-                f"None of RDAP, crt.sh, URLhaus or ThreatFox returned a dated "
-                f"event for {domain}.",
+                f"None of {asked} returned a dated event for {domain}."
+                + (f" {off_note}" if off_note else ""),
             )
             return
 
@@ -422,9 +456,12 @@ class ThreatIntelPane(LookupPane):
             table_panel(
                 self.palette, f"First-seen timeline — {domain}",
                 ["Date", "Event"], [[d, label] for d, label in events],
-                subtitle="RDAP · crt.sh · URLhaus · ThreatFox",
+                subtitle=" · ".join(name for name in ("RDAP", "crt.sh", "URLhaus", "ThreatFox")
+                                    if name not in off),
             )
         )
+        if off_note:
+            await self.push_warning("Threat feeds left out", off_note)
         if state == "bad":
             await self.push_warning(
                 "Fast phishing tell",

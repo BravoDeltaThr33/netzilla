@@ -4,7 +4,9 @@ INTERNETDB SCAN  Shodan InternetDB (keyless): open ports, hostnames, CPEs,
                  tags and known CVEs as Shodan last observed them
 HOST PROFILE     everything free sources know about the address, at once:
                  InternetDB + IP-API + RDAP + RIPEstat — the picture Shodan's
-                 paid host record gives, without the paid plan
+                 paid host record gives, without the paid plan. When RIPEstat
+                 can't answer (or work mode turns it off), the AS and prefix
+                 come from Team Cymru over DNS.
 CVE DETAIL       every CVE InternetDB lists, scored three ways: CVSS (NVD),
                  the chance it is exploited soon (FIRST EPSS) and whether it
                  already is (CISA KEV) — worst first
@@ -16,8 +18,10 @@ import asyncio
 
 from rich.text import Text
 
+from .. import workmode
 from ..clients import epss, ip_api, kev, nvd, rdap, ripestat, shodan
 from ..colours import SEMANTIC
+from ..local import cymru
 from ..render import kv_panel, table_panel, text_panel, verdict_line
 from ..validators import valid_ip
 from .base import Action, Field, LookupPane
@@ -142,15 +146,28 @@ class DiscoveryPane(LookupPane):
         asn = None
         prefix = ""
         holder = ""
+        routing = ""            # who answered for the AS and prefix
         if ripe.ok:
             asns = ripe.data.get("asns") or []
             prefix = ripe.data.get("prefix") or ""
+            routing = "RIPEstat"
             if asns:
                 asn = asns[0]
                 self.progress(f"Naming AS{asn}…")
                 overview = await ripestat.as_overview(self.services, int(asn))
                 if overview.ok:
                     holder = overview.data.get("holder") or ""
+        else:
+            # The BGP/ASN tab's fallback: Team Cymru's IP-to-ASN data over DNS.
+            self.progress("Asking Team Cymru over DNS for the AS and prefix…")
+            origin, _why = await cymru.lookup_ip(ip)
+            if origin and origin.get("asns"):
+                asn = origin["asns"][0]
+                prefix = origin.get("prefix") or ""
+                routing = "Team Cymru"
+                named, _why = await cymru.lookup_asn(int(asn))
+                if named:
+                    holder = named.get("holder") or ""
         await self.finish()
 
         geo_data = geo.data if geo.ok else {}
@@ -196,9 +213,12 @@ class DiscoveryPane(LookupPane):
             ("Mobile network", bool(geo_data.get("mobile")) if geo.ok else None),
             ("Proxy flagged", bool(geo_data.get("proxy")) if geo.ok else None),
         ]
+        answered = [name for name, ok in (("IP-API", geo.ok), ("RDAP", reg.ok),
+                                          (routing, bool(routing))) if ok]
         await self.push(kv_panel(
             self.palette, f"Who runs {ip}", rows,
-            subtitle="IP-API · RDAP · RIPEstat — all keyless",
+            subtitle=(" · ".join(answered) + " — all keyless") if answered
+            else "no source answered",
         ))
 
         if idb.ok:
@@ -208,9 +228,21 @@ class DiscoveryPane(LookupPane):
                 + [("Software (CPE)", (idb_data.get("cpes") or [])[:12] or None)],
                 subtitle="Shodan InternetDB · last observed, may be stale",
             ))
-        failed = [name for name, result in (("InternetDB", idb), ("IP-API", geo),
-                                            ("RDAP", reg), ("RIPEstat", ripe))
-                  if not result.ok]
+        sources = (("InternetDB", idb), ("IP-API", geo), ("RDAP", reg), ("RIPEstat", ripe))
+        off = [name for name, result in sources if workmode.is_block(result)]
+        failed = [name for name, result in sources
+                  if not result.ok and name not in off
+                  and not (name == "RIPEstat" and routing)]
+        if off:
+            await self.push(text_panel(
+                self.palette, "Off in work mode",
+                workmode.and_list(off) + (" is" if len(off) == 1 else " are") + " off in "
+                "work mode (their free use is non-commercial only), so the panels "
+                "above leave out what they would have added."
+                + (" The AS and prefix come from Team Cymru over DNS."
+                   if routing == "Team Cymru" else ""),
+                style=self.palette.muted,
+            ))
         if failed:
             await self.push_warning(
                 "Partly answered",

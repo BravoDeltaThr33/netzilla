@@ -17,6 +17,7 @@ from textual.containers import Grid, Horizontal, Vertical, VerticalScroll
 from textual.message import Message
 from textual.widgets import Button, Input, Label, Select, Static
 
+from .. import workmode
 from ..help import get_help, help_panel
 from ..render import error_panel, warn_panel
 from ..themes import Palette
@@ -548,9 +549,15 @@ class LookupPane(CollapsibleControls, Vertical):
         self.results.scroll_end(animate=False)
 
     async def push_error(self, title: str, message: str) -> None:
+        if workmode.is_block(message):
+            # Not a failure: the user switched that service off.
+            await self.push_warning(title, message)
+            return
         await self.push(error_panel(self.palette, title, message))
 
     async def push_warning(self, title: str, message: str) -> None:
+        if workmode.is_block(message):
+            title = workmode.panel_title(title)
         await self.push(warn_panel(self.palette, title, message))
 
     async def push_result(self, result, title: str, renderer) -> bool:

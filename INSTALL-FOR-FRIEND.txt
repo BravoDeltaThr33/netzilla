@@ -1,5 +1,5 @@
 ===============================================================================
- Installing netzilla 4.9.5
+ Installing netzilla 4.9.6
 ===============================================================================
 
 netzilla is a terminal (text-based) app for network admins — Wi-Fi and LAN
@@ -37,7 +37,7 @@ Open a terminal (Ctrl+Alt+T) and run these one at a time.
 
  4. Unpack and install netzilla:
         cd ~/Downloads
-        tar -xzf netzilla-4.9.5-friend.tar.gz
+        tar -xzf netzilla-4.9.6-friend.tar.gz
         cd netzilla
         pipx install .
     Optional (adds the OOKLA TEST on the SPEED tab; the built-in speed test
@@ -69,7 +69,7 @@ Open Terminal (or iTerm2) and run these one at a time.
 
  3. Unpack and install netzilla:
         cd ~/Downloads
-        tar -xzf netzilla-4.9.5-friend.tar.gz
+        tar -xzf netzilla-4.9.6-friend.tar.gz
         cd netzilla
         pipx install .
     Optional (adds the OOKLA TEST on the SPEED tab):
@@ -108,7 +108,7 @@ Windows 11: right-click Start, then Terminal) and run these one at a time.
 
  3. Unpack and install netzilla:
         cd ~/Downloads
-        tar -xzf netzilla-4.9.5-friend.tar.gz
+        tar -xzf netzilla-4.9.6-friend.tar.gz
         cd netzilla
         pipx install .
     (If `pipx` is not found, type `py -m pipx install .` instead.)
@@ -138,7 +138,7 @@ Windows 11: right-click Start, then Terminal) and run these one at a time.
 
  Same steps, but install with --force (your theme and settings are kept):
         cd ~/Downloads
-        tar -xzf netzilla-4.9.5-friend.tar.gz
+        tar -xzf netzilla-4.9.6-friend.tar.gz
         cd netzilla
         pipx install --force .
 
@@ -178,8 +178,10 @@ Windows 11: right-click Start, then Terminal) and run these one at a time.
    Labs, whose servers scan the site, and their terms allow it only for
    sites whose owners have said yes.
  * Some free services are for personal or non-commercial use only
-   (README.txt section 6 says which). `netzilla --licenses` lists the
-   credits and licences of everything netzilla ships and asks.
+   (README.txt section 6 says which). Using netzilla for work? Switch on
+   work mode on SETTINGS (F2), under BEHAVIOUR, and netzilla leaves those
+   services alone. `netzilla --licenses` lists the credits and licences of
+   everything netzilla ships and asks.
 
 The full README.txt inside the archive has everything else: every tab
 explained, troubleshooting, and how to add API keys.

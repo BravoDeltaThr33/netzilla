@@ -47,6 +47,9 @@ class MACPane(LookupPane):
             # A locally administered address was never registered to anyone,
             # so asking an online service would only leak it for nothing.
             source = "not looked up — randomised / locally administered address"
+        elif (vendor is None and action != "offline"
+              and self.services.work_mode_block("macvendors") is not None):
+            source = "local table only — macvendors.com is off in work mode"
         elif vendor is None and action != "offline":
             self.progress("Not in the local table — querying macvendors.com…")
             remote = await macvendors.lookup(self.services, mac)

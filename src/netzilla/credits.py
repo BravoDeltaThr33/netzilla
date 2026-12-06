@@ -183,14 +183,16 @@ SECTIONS: tuple[Section, ...] = (
               "free for non-commercial use",
               "https://internetdb.shodan.io", hosts=("internetdb.shodan.io",)),
             C("Team Cymru",
-              "IP-to-ASN mapping over DNS (BGP/ASN, DIAG)",
+              "IP-to-ASN mapping over DNS (BGP/ASN, DIAG; DISCOVERY when RIPEstat "
+              "can't answer, FLOW in work mode)",
               "free", "https://www.team-cymru.com/ip-asn-mapping",
               hosts=("www.team-cymru.com", "asn.cymru.com")),
             C("VirusTotal",
               "reputation of addresses, domains, URLs and file hashes (IP LOOKUP, "
               "DNS/WHOIS, THREAT)",
               "free public API: not for commercial use",
-              "https://www.virustotal.com", hosts=("www.virustotal.com",)),
+              "https://www.virustotal.com",
+              hosts=("www.virustotal.com", "docs.virustotal.com")),
         ),
     ),
     Section(

@@ -120,6 +120,7 @@ class NetzillaApp(App):
         images: str | None = None,
         colours: str | None = None,
         glyphs: str | None = None,
+        work_mode: bool = False,
     ) -> None:
         config = Config.load(config_path)
         terminal = termcaps.current()
@@ -147,7 +148,9 @@ class NetzillaApp(App):
         self._graphics_override = (graphics or "").strip().lower() or None
         if self._graphics_override not in (None, *GRAPHICS_MODES):
             self._graphics_override = None
-        self.services = Services(self.config_obj, offline=offline)
+        # --work-mode turns work mode on for this run without saving it.
+        self.services = Services(self.config_obj, offline=offline, work_mode=work_mode)
+        self._show_work_mode()
         self._palette = get_palette(self.config_obj.theme)
         self._start_tab = resolve_tab(start_tab) or "dashboard"
         self.terminal = terminal
@@ -192,6 +195,13 @@ class NetzillaApp(App):
                 "Offline mode: network tabs are disabled, local tools still work.",
                 title="netzilla",
                 severity="warning",
+            )
+        elif self.services.work_mode:
+            self.notify(
+                "Work mode: the free services that are for personal or "
+                "non-commercial use only are off. SETTINGS (F2) switches it.",
+                title="netzilla",
+                severity="information",
             )
 
     async def on_unmount(self) -> None:
@@ -607,6 +617,40 @@ class NetzillaApp(App):
         self.notify(f"{lines} lines copied — {how}.", title="Copy output",
                     severity="information", timeout=4)
 
+    # ------------------------------------------------------------ work mode
+    def set_work_mode(self, on: bool, persist: bool = True) -> bool:
+        """Switch work mode now (SETTINGS, the command palette) and, unless
+        told not to, save it. Returns the state now in effect."""
+        on = bool(on)
+        self.config_obj.work_mode = on
+        self.services.work_mode = on
+        if persist:
+            try:
+                self.config_obj.save()
+            except OSError:
+                pass
+        self._show_work_mode()
+        for pane in [*self.query(DashboardPane), *self.query(SettingsPane)]:
+            try:
+                pane.refresh_work_mode()
+            except Exception:
+                pass
+        return on
+
+    def _show_work_mode(self) -> None:
+        """The header says so while work mode is on."""
+        self.sub_title = (f"v{__version__} · WORK MODE" if self.services.work_mode
+                          else f"v{__version__}")
+
+    def action_toggle_work_mode(self) -> None:
+        on = self.set_work_mode(not self.services.work_mode)
+        from . import workmode
+
+        self.notify(
+            (f"On: {workmode.names()} are off." if on
+             else "Off: every service is available again."),
+            title="Work mode", severity="information", timeout=6)
+
     def action_show_credits(self) -> None:
         """SETTINGS -> CREDITS, or Ctrl+P "Credits"."""
         if not isinstance(self.screen, CreditsScreen):
@@ -672,6 +716,11 @@ class NetzillaApp(App):
         yield SystemCommand("Credits", "Everything netzilla uses that other people "
                             "made, and the licence or terms of each",
                             self.action_show_credits)
+        yield SystemCommand(
+            "Work mode: " + ("switch off" if self.services.work_mode else "switch on"),
+            "Turn off the free services whose terms are for personal or "
+            "non-commercial use only (also on SETTINGS)",
+            self.action_toggle_work_mode)
         if self.in_window:
             for title, help_text, action in (
                 ("Window: CRT glow and scanlines", "Turn the CRT look on or off", "crt"),

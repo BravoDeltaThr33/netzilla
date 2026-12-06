@@ -16,6 +16,9 @@ and their Auth-Key. netzilla ships none (abuse.ch's terms don't allow passing
 one on), so without one the fallback says how to get it instead of
 answering. Every answer says which source it came from, and answers from the
 snapshot carry its date so their age is never hidden.
+
+Work mode (workmode.py) turns both off: the live API and the snapshot, which
+is URLhaus data too.
 """
 
 from __future__ import annotations
@@ -125,6 +128,9 @@ async def check_host(
     services: Services, host: str, allow_offline: bool = True
 ) -> ApiResult:
     host = host.strip().lower()
+    blocked = services.work_mode_block("urlhaus")
+    if blocked is not None:
+        return blocked
     if services.offline and allow_offline:
         return await _offline(offline_host, host, "Offline mode.")
     live = await _post(services, "host", {"host": host}, f"urlhaus:host:{host}")
@@ -139,6 +145,9 @@ async def check_host(
 async def check_url(
     services: Services, url: str, allow_offline: bool = True
 ) -> ApiResult:
+    blocked = services.work_mode_block("urlhaus")
+    if blocked is not None:
+        return blocked
     if services.offline and allow_offline:
         return await _offline(offline_url, url, "Offline mode.")
     live = await _post(services, "url", {"url": url}, f"urlhaus:url:{url}")

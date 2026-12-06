@@ -1,9 +1,14 @@
-"""BGP / ASN — routing reality from RIPE NCC's RIPEstat."""
+"""BGP / ASN — routing reality from RIPE NCC's RIPEstat.
+
+When RIPEstat can't answer, or work mode (workmode.py) turns it off, LOOK UP
+takes the prefix, origin AS and AS holder from Team Cymru over DNS.
+"""
 
 from __future__ import annotations
 
 import asyncio
 
+from .. import workmode
 from ..clients import ripestat
 from ..local import cymru, history
 from ..render import group, kv_panel, table_panel, verdict_line
@@ -16,7 +21,8 @@ class BGPPane(LookupPane):
     DESCRIPTION = (
         "Live routing data from RIPE NCC — which prefix and AS originate an "
         "address, what an AS announces, who it peers with, and RPKI validity. "
-        "Keyless. Falls back to Team Cymru over DNS when RIPEstat is slow."
+        "Keyless. Falls back to Team Cymru over DNS when RIPEstat is slow "
+        "or off in work mode."
     )
     FIELDS = (
         Field("resource", "IP address or ASN", "8.8.8.8  or  AS15169"),
@@ -201,7 +207,7 @@ class BGPPane(LookupPane):
                 return
             prefix = fallback.get("prefix")
             asns = fallback.get("asns") or []
-            subtitle = "Team Cymru via DNS (RIPEstat unavailable)"
+            subtitle = _cymru_subtitle(info.error)
             await self.push_warning(
                 "RIPEstat unavailable — using fallback",
                 f"{info.error or ''}\nPrefix and origin AS below come from "
@@ -244,7 +250,14 @@ class BGPPane(LookupPane):
             )
         else:
             await self._cymru_overview(asn, overview.error)
-        if rpki is not None and not rpki.ok:
+        if rpki is not None and not rpki.ok and workmode.is_block(rpki):
+            # RIPEstat's own notice above already says why, at length.
+            await self.push_warning(
+                "RPKI check — off in work mode",
+                "Route origin validation comes from RIPEstat, which work mode "
+                "turns off.",
+            )
+        elif rpki is not None and not rpki.ok:
             await self.push_warning(
                 "RPKI check unavailable", rpki.error or "RIPEstat did not answer."
             )
@@ -317,7 +330,7 @@ class BGPPane(LookupPane):
                     ("Registry", (data.get("registry") or "").upper() or None),
                     ("Allocated", data.get("allocated")),
                 ],
-                subtitle="Team Cymru via DNS (RIPEstat unavailable)",
+                subtitle=_cymru_subtitle(ripe_error),
             )
         )
 
@@ -411,6 +424,11 @@ class BGPPane(LookupPane):
                 subtitle=f"{len(snaps)} snapshot(s), newest first",
             )
         )
+
+
+def _cymru_subtitle(ripe_error: str | None) -> str:
+    why = "off in work mode" if workmode.is_block(ripe_error) else "unavailable"
+    return f"Team Cymru via DNS (RIPEstat {why})"
 
 
 async def _none():

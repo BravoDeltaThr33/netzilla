@@ -51,6 +51,26 @@ EXPORT_URL = "https://urlhaus-api.abuse.ch/v2/files/exports/{key}/recent.csv"
 EXPORT_URL_SHOWN = EXPORT_URL.format(key="<your Auth-Key>")
 GET_A_KEY = "https://auth.abuse.ch/"
 
+# How to add URLhaus to netzilla, step by step. THREAT -> URLHAUS SNAPSHOT
+# shows this while there is no snapshot; README.txt section 4 and README.md
+# say the same in more words.
+SETUP_STEPS = (
+    "1. Get a free abuse.ch Auth-Key: sign in at https://auth.abuse.ch/ and\n"
+    "   take the Auth-Key from your profile there.\n"
+    "2. Paste it on SETTINGS (F2) into 'abuse.ch Auth-Key (URLhaus)' and press\n"
+    "   SAVE SETTINGS; TEST KEYS checks it. URLHAUS CHECK, IOC LOOKUP and\n"
+    "   FIRST-SEEN TIMELINE now ask URLhaus, ThreatFox and MalwareBazaar live.\n"
+    "3. For the offline copy, run this in a terminal:\n"
+    "       netzilla --update-urlhaus\n"
+    "   It downloads the URLs added to URLhaus in the last 30 days. abuse.ch\n"
+    "   asks for one download every 5 minutes at most.\n"
+    "4. Or sign in at https://urlhaus.abuse.ch/api/, download a dump there\n"
+    "   yourself (CSV or JSON; the full one covers 90 days) and load it with:\n"
+    "       netzilla --import-urlhaus FILE\n"
+    "5. URLHAUS SNAPSHOT shows its date and size, and so does DASH. Run step 3\n"
+    "   again whenever you want it fresher."
+)
+
 # The CSV export's columns, for a file whose header line is missing.
 CSV_COLUMNS = ("id", "dateadded", "url", "url_status", "last_online", "threat",
                "tags", "urlhaus_link", "reporter")

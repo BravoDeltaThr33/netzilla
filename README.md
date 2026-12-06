@@ -9,7 +9,7 @@ Twenty-one tabs, seventeen dark colour themes, **free and open data sources
 only**, and zero setup to start using most of it. Runs on **Linux, macOS and
 Windows**, in a terminal or in a window of its own (`netzilla.exe` on
 Windows), with pixel graphs wherever the terminal can draw them and clean
-text everywhere else. **Version 4.9.5.**
+text everywhere else. **Version 4.9.6.**
 
 ![LIVE AIR in kitty — every Wi-Fi network graphed live](docs/showcase/live-air.gif)
 
@@ -17,6 +17,20 @@ text everywhere else. **Version 4.9.5.**
 troubleshooting tip, and what changed in each release.
 
 ## What's new in 4.9
+
+**4.9.6** adds **work mode**: one switch on SETTINGS (under BEHAVIOUR, or
+<kbd>Ctrl</kbd>+<kbd>P</kbd> "Work mode", or `netzilla --work-mode` for one
+run) turns off the free services whose terms are for personal or
+non-commercial use only — IP-API, VirusTotal, AbuseIPDB, abuse.ch's URLhaus,
+ThreatFox and MalwareBazaar, Shodan InternetDB, RIPEstat, MAC Vendors,
+Qualys SSL Labs and Ookla's Speedtest. netzilla then doesn't ask them,
+doesn't answer from what it cached from them, and says "off in work mode"
+where their answers would have been; the header says WORK MODE. BGP/ASN,
+HOST PROFILE and FLOW use Team Cymru over DNS instead of RIPEstat and IP-API.
+SUBMIT URL TO VT now asks before anything is sent, and repeats the warning.
+[Adding URLhaus](#adding-urlhaus-to-netzilla) is explained step by step,
+here, in README.txt §4 and on THREAT → URLHAUS SNAPSHOT. And DASH has a new
+skyline beside its title, replacing Tokyo.
 
 **4.9.5** adds a credits list: the data netzilla ships, the online services
 it asks, the libraries it is built on and the tools it runs, each with its
@@ -113,7 +127,7 @@ size and whether it draws sextants itself, and takes the best of each.
 | **DIAG** | ping, traceroute+ASN, mtr, port list, path MTU, NTP drift |
 | **CONFIG** | Paste in a `show interfaces`/running-config and get it summarized, fully local |
 | **CREDS** | Pwned-password (k-anonymity) and breach-directory lookup |
-| **SETTINGS** | Every API key, theme, graphics mode, images, colours and glyphs, notifications, cache controls |
+| **SETTINGS** | Every API key, theme, graphics mode, images, colours and glyphs, notifications, cache controls, work mode |
 
 Most of it needs no API key and no root. Every live view has a **REFRESH
 EVERY (s)** box: blank for its default (3 s for LIVE AIR and SIGNAL, 1 s for
@@ -124,7 +138,8 @@ desktop notification.
 ![DASH in kitty](docs/showcase/01-dash-pixel.png)
 
 DASH's title sits between two pictures recoloured from the theme: a horned
-beast whose breath rolls through the theme's colours, and Tokyo at night.
+beast whose breath rolls through the theme's colours, and a city skyline at
+night (the CCTV tower, the Bird's Nest and the Water Cube).
 They are pixels in kitty and Ghostty and sextants elsewhere; narrow windows
 show the title alone.
 
@@ -166,7 +181,7 @@ Then, on any of them:
 
 ```bash
 cd ~/Downloads
-tar -xzf netzilla-4.9.5.tar.gz   # or: git clone https://github.com/BravoDeltaThr33/netzilla
+tar -xzf netzilla-4.9.6.tar.gz   # or: git clone https://github.com/BravoDeltaThr33/netzilla
 cd netzilla
 pipx install .                   # upgrading: pipx install --force . (settings are kept)
 netzilla                         # opens on DASH
@@ -349,7 +364,7 @@ types each in a colour of their own.
 | <kbd>F1</kbd> / <kbd>F2</kbd> | DASH / SETTINGS |
 | <kbd>F3</kbd> | Roll this tab's controls up / down (or ▲ ▼) |
 | <kbd>F4</kbd> | Copy this tab's results as text (clipboard, OSC 52 over SSH, or a file) |
-| <kbd>Ctrl</kbd>+<kbd>P</kbd> | Command palette: any tab, theme, graphics mode, copy, clear cache, credits |
+| <kbd>Ctrl</kbd>+<kbd>P</kbd> | Command palette: any tab, theme, graphics mode, copy, clear cache, credits, work mode |
 | <kbd>Ctrl</kbd>+<kbd>R</kbd> | Clear the response cache |
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd> | In a live list (LIVE AIR, BLUETOOTH, BT TRACKERS): pick a row, show only it, step back |
 | <kbd>Q</kbd> | Quit (<kbd>Ctrl</kbd>+<kbd>Q</kbd> anywhere) |
@@ -384,11 +399,49 @@ public API, Shodan InternetDB, abuse.ch, RIPEstat, MAC Vendors, Qualys SSL
 Labs, Ookla) are for personal or non-commercial use only, so read their
 terms before using netzilla for work.
 
-netzilla ships no URLhaus data. With your abuse.ch Auth-Key saved,
-`netzilla --update-urlhaus` downloads your own offline copy, which URLhaus
-lookups fall back to when the live API can't be reached. SSL LABS GRADE
-sends the hostname you type to Qualys SSL Labs, whose servers scan the site:
-use it only on sites you have permission to test.
+### Work mode
+
+For netzilla at work, switch on **work mode**: SETTINGS (<kbd>F2</kbd>) →
+BEHAVIOUR, <kbd>Ctrl</kbd>+<kbd>P</kbd> "Work mode", or `netzilla
+--work-mode` for one run. It turns off IP-API, VirusTotal, AbuseIPDB,
+abuse.ch's URLhaus, ThreatFox and MalwareBazaar (your URLhaus snapshot too),
+Shodan InternetDB, RIPEstat, MAC Vendors, Qualys SSL Labs and Ookla:
+netzilla doesn't ask them, doesn't answer from what it cached from them, and
+says "off in work mode" where their answers would have been. Feodo Tracker
+and SSLBL stay on (abuse.ch makes them CC0, commercial use included), and so
+does GreyNoise Community, whose free account allows internal business use.
+Work mode follows the terms as they read in December 2026; it is a
+convenience, not legal advice, and the other services keep their own terms.
+
+### Adding URLhaus to netzilla
+
+netzilla ships no URLhaus data: abuse.ch's terms let you download it with
+your own free Auth-Key, but not pass it on. To add it:
+
+1. Sign in at [auth.abuse.ch](https://auth.abuse.ch/) (with Google, GitHub,
+   X, LinkedIn or a link sent by email) and take the **Auth-Key** from your
+   profile there.
+2. Press <kbd>F2</kbd>, paste it into "abuse.ch Auth-Key (URLhaus)", press
+   SAVE SETTINGS, then TEST KEYS (or set `NETZILLA_ABUSECH_AUTH_KEY`).
+   THREAT's URLHAUS CHECK, IOC LOOKUP and FIRST-SEEN TIMELINE now ask
+   URLhaus, ThreatFox and MalwareBazaar live, and so does `netzilla urlhaus`.
+3. For the offline copy, which answers when the live API can't (and with
+   `--offline`), run `netzilla --update-urlhaus`. It downloads the URLs added
+   to URLhaus in the last 30 days to `~/.config/netzilla/urlhaus.csv.gz`
+   (`%APPDATA%\netzilla` on Windows); abuse.ch asks for one download every 5
+   minutes at most.
+4. Or sign in at [urlhaus.abuse.ch/api](https://urlhaus.abuse.ch/api/),
+   download a dump yourself (CSV or JSON; the full one covers 90 days) and
+   load it with `netzilla --import-urlhaus FILE` (.csv, .json, .zip or the
+   plain-text URL list).
+5. THREAT → URLHAUS SNAPSHOT and DASH show its date and size. Run step 3
+   again whenever you want it fresher.
+
+The snapshot is for your own not-for-profit use under
+[abuse.ch's terms](https://abuse.ch/terms-of-use/): keep it to yourself.
+
+SSL LABS GRADE sends the hostname you type to Qualys SSL Labs, whose servers
+scan the site: use it only on sites you have permission to test.
 
 ## Running the tests
 
@@ -397,7 +450,7 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-1193 tests, all offline: recorded or mocked responses, a fake terminal, macOS
+1230 tests, all offline: recorded or mocked responses, a fake terminal, macOS
 and Windows faked with their tools' recorded output and the Windows API
 structures built byte by byte, and fake DNS servers, sockets and Windows
 console. They press every button on every tab and every documented key, in
@@ -481,7 +534,7 @@ netzilla is released under the MIT License, and it is built on other people's wo
 | [RDAP: rdap.org and the registries it points to](https://rdap.org) | who holds a domain, an address or an AS (DNS/WHOIS, THREAT, DISCOVERY) | each registry's terms |
 | [RIPEstat, by the RIPE NCC](https://stat.ripe.net) | BGP routes, prefixes and AS data (BGP/ASN, DISCOVERY) | free; commercial use needs the RIPE NCC's written permission |
 | [Shodan InternetDB](https://internetdb.shodan.io) | open ports and known CVEs of an address (DISCOVERY) | free for non-commercial use |
-| [Team Cymru](https://www.team-cymru.com/ip-asn-mapping) | IP-to-ASN mapping over DNS (BGP/ASN, DIAG) | free |
+| [Team Cymru](https://www.team-cymru.com/ip-asn-mapping) | IP-to-ASN mapping over DNS (BGP/ASN, DIAG; DISCOVERY when RIPEstat can't answer, FLOW in work mode) | free |
 | [VirusTotal](https://www.virustotal.com) | reputation of addresses, domains, URLs and file hashes (IP LOOKUP, DNS/WHOIS, THREAT) | free public API: not for commercial use |
 
 **Libraries.** netzilla is written in Python and built on these libraries. pip installs them beside netzilla; netzilla.exe carries them inside it, with their licence texts in its THIRD-PARTY-NOTICES.txt.

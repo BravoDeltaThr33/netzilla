@@ -49,6 +49,9 @@ def _headers(services: Services) -> dict:
 async def _get(
     services: Services, path: str, cache_key: str, ok_statuses=(200,)
 ) -> ApiResult:
+    blocked = services.work_mode_block("virustotal")
+    if blocked is not None:
+        return blocked
     try:
         headers = _headers(services)
     except MissingCredential as exc:
@@ -102,6 +105,28 @@ async def check_file(services: Services, file_hash: str) -> ApiResult:
     return result
 
 
+# Said on SUBMIT URL TO VT's help card, and again in the question THREAT
+# asks before anything is sent.
+SUBMIT_WARNING = (
+    "The URL becomes visible to VirusTotal's community. Never submit internal "
+    "URLs or links with tokens in them."
+)
+
+
+def submit_blocker(services: Services) -> ApiResult | None:
+    """Why a submission can't be made now (work mode, or no key), or None.
+    Checked before THREAT asks for confirmation, so it never asks for
+    something that can't happen."""
+    blocked = services.work_mode_block("virustotal")
+    if blocked is not None:
+        return blocked
+    try:
+        _headers(services)
+    except MissingCredential as exc:
+        return ApiResult.failure("virustotal", str(exc))
+    return None
+
+
 async def submit_url(
     services: Services,
     url: str,
@@ -112,12 +137,13 @@ async def submit_url(
 ) -> ApiResult:
     """Submit a URL for scanning and wait (politely) for the analysis.
 
-    The poll interval respects the free tier's 4 requests/minute.
+    The poll interval respects the free tier's 4 requests/minute. THREAT
+    asks first (SUBMIT_WARNING); this function itself never asks.
     """
-    try:
-        headers = _headers(services)
-    except MissingCredential as exc:
-        return ApiResult.failure("virustotal", str(exc))
+    blocked = submit_blocker(services)
+    if blocked is not None:
+        return blocked
+    headers = _headers(services)
 
     submitted = await services.fetch(
         source="virustotal",

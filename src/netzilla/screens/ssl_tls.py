@@ -198,6 +198,13 @@ class SSLTLSPane(LookupPane):
         )
 
     async def _labs(self, host: str) -> None:
+        blocked = self.services.work_mode_block("ssllabs")
+        if blocked is not None:
+            # Nothing is sent, so there is nothing for Qualys' notices to cover.
+            await self.begin()
+            await self.finish()
+            await self.push_warning("SSL Labs", blocked.error or "")
+            return
         await self.begin(f"Requesting SSL Labs assessment for {host}…")
         # Qualys' terms for open-source tools: say what is sent and to whom,
         # and show SSL Labs' own messages before any assessment is requested.

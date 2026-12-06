@@ -1,5 +1,5 @@
 ===============================================================================
- netzilla 4.9.5
+ netzilla 4.9.6
  A retro terminal toolkit for network administrators
  Runs on Linux, macOS and Windows, in a terminal or a window of its own
  Free and open data sources only · pixel graphs in kitty, Ghostty,
@@ -31,6 +31,40 @@ openssl, ping, traceroute, mtr) that no API should be replacing.
 -------------------------------------------------------------------------------
  1. WHAT'S NEW
 -------------------------------------------------------------------------------
+
+ 4.9.6 — work mode, a question before VirusTotal, URLhaus step by step,
+         and a new skyline.
+
+   Work mode   one switch turns off the free services whose terms are for
+               personal or non-commercial use only: IP-API, VirusTotal,
+               AbuseIPDB, abuse.ch's URLhaus, ThreatFox and MalwareBazaar,
+               Shodan InternetDB, RIPEstat, MAC Vendors, Qualys SSL Labs
+               and Ookla's Speedtest. netzilla then doesn't ask them,
+               doesn't answer from what it saved from them before, and says
+               "off in work mode" where their answers would have been. It
+               is on SETTINGS (F2) under BEHAVIOUR, takes effect and is
+               saved at once, and the header says WORK MODE while it is on.
+               Ctrl+P "Work mode" switches it too, and netzilla --work-mode
+               turns it on for one run. Section 6 has the details.
+   Still on    the local tools, and every other service under its own terms
+               (section 11), among them GreyNoise Community (its free
+               account allows internal business use) and abuse.ch's Feodo
+               Tracker and SSLBL (CC0, commercial use allowed). In work
+               mode BGP/ASN answers from Team Cymru over DNS, DISCOVERY's
+               HOST PROFILE takes the AS and prefix from it, and FLOW names
+               each talker's AS and country with it.
+   THREAT      SUBMIT URL TO VT asks first, and repeats the warning: the
+               URL becomes visible to VirusTotal's community, so never
+               submit internal URLs or links with tokens in them. CANCEL
+               has the focus until you choose SUBMIT, and Esc cancels.
+   URLhaus     how to add URLhaus to netzilla, step by step: section 4,
+               README.md, and THREAT > URLHAUS SNAPSHOT until you have a
+               snapshot.
+   DASH        a new skyline beside the title, from a new picture: the CCTV
+               tower's loop, two tall towers, the Bird's Nest and the Water
+               Cube at night, over the old city's roofs. It replaces Tokyo.
+     1230 tests (37 new).
+
 
  4.9.5 — a credits list for everything netzilla uses.
 
@@ -992,7 +1026,8 @@ openssl, ping, traceroute, mtr) that no API should be replacing.
                      state and owning process (your own without root; all of
                      them with a sudo session — the same one CAPTURE uses).
        TOP TALKERS   The busiest remote hosts, with the external ones resolved
-                     to ASN, org and city/country (ip-api, keyless).
+                     to ASN, org and city/country (ip-api, keyless; in work
+                     mode the AS, holder and country from Team Cymru).
        SERVICES      Traffic grouped by application service, named from the
                      well-known port on whichever end has one.
        WATCH LIVE    The established-connection table refreshing about once a
@@ -1539,7 +1574,8 @@ Twenty-one tabs, switched with the mouse or the left/right arrow keys:
   CONFIG       Paste-in show-output / running-config summarizer (local)
   CREDS        Pwned-password (k-anonymity) and breach-directory lookup
   SETTINGS     Every API key and shared secret, theme, graphics, images,
-               colours and glyphs, notifications, cache controls
+               colours and glyphs, notifications, cache controls, work mode
+               (the non-commercial free services off, for use at work)
 
 Every data source is free or open: no tab needs a paid plan, and most need
 no key at all (section 6 lists them).
@@ -1662,7 +1698,7 @@ a terminal (Ctrl+Alt+T opens one on both).
  STEP 4 — Unpack and install netzilla
  ------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.5.tar.gz
+     tar -xzf netzilla-4.9.6.tar.gz
      cd netzilla
      pipx install .
 
@@ -1744,7 +1780,7 @@ Apple Silicon and Intel Macs. Commands go in Terminal.app or iTerm2.
  STEP 3 — Unpack and install netzilla
  -------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.5.tar.gz
+     tar -xzf netzilla-4.9.6.tar.gz
      cd netzilla
      pipx install .
 
@@ -1845,7 +1881,7 @@ same window as netzilla.exe.
  STEP 3 — Unpack and install netzilla
  ------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.5.tar.gz
+     tar -xzf netzilla-4.9.6.tar.gz
      cd netzilla
      pipx install .
 
@@ -1991,10 +2027,10 @@ same window as netzilla.exe.
 
 -------------------------------- 3e. ALL SYSTEMS --------------------------------
 
- UPGRADING FROM AN EARLIER VERSION (any 1.x, 2.x, 3.x or 4.x -> 4.9.5)
+ UPGRADING FROM AN EARLIER VERSION (any 1.x, 2.x, 3.x or 4.x -> 4.9.6)
  ----------------------------------------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.5.tar.gz
+     tar -xzf netzilla-4.9.6.tar.gz
      cd netzilla
      pipx install --force .
      pipx inject netzilla speedtest-cli      # optional; --force wipes it
@@ -2166,6 +2202,42 @@ same window as netzilla.exe.
                                 netzilla --update-urlhaus uses it to
                                 download your offline URLhaus snapshot.
 
+ Adding URLhaus to netzilla
+ --------------------------
+ netzilla doesn't ship URLhaus data: it belongs to abuse.ch, whose terms let
+ you download it with your own free Auth-Key but not pass it on. To add it:
+
+   1. Get a free abuse.ch Auth-Key: sign in at https://auth.abuse.ch/
+      (with Google, GitHub, X, LinkedIn or a link sent by email) and take
+      the Auth-Key from your profile there.
+   2. Press F2, paste it into "abuse.ch Auth-Key (URLhaus)" and press SAVE
+      SETTINGS; TEST KEYS checks it. (Or set NETZILLA_ABUSECH_AUTH_KEY in
+      your environment instead.) THREAT's URLHAUS CHECK, IOC LOOKUP and
+      FIRST-SEEN TIMELINE now ask URLhaus, ThreatFox and MalwareBazaar
+      live, and so does netzilla urlhaus.
+   3. For the offline copy, which answers when the live API can't (and with
+      --offline), run this in a terminal:
+
+          netzilla --update-urlhaus
+
+      It downloads abuse.ch's export of the URLs added to URLhaus in the
+      last 30 days to ~/.config/netzilla/urlhaus.csv.gz
+      (%APPDATA%\netzilla\urlhaus.csv.gz on Windows). abuse.ch asks for one
+      download every 5 minutes at most.
+   4. Or sign in at https://urlhaus.abuse.ch/api/, download a dump there
+      yourself (CSV or JSON; the full one covers the last 90 days) and load
+      it:
+
+          netzilla --import-urlhaus ~/Downloads/<the file>
+
+      It reads .csv, .json, .zip and the plain-text URL list.
+   5. THREAT > URLHAUS SNAPSHOT shows its date and size, and so does DASH's
+      DATA & CACHE panel. Run step 3 again whenever you want it fresher.
+
+ The snapshot is yours: keep it to yourself, for your own not-for-profit
+ use under abuse.ch's terms (https://abuse.ch/terms-of-use/). Work mode
+ turns URLhaus off, the snapshot too.
+
  Optional key (its tab already works without one)
  ------------------------------------------------
    NVD           https://nvd.nist.gov/developers/request-an-api-key
@@ -2228,7 +2300,8 @@ same window as netzilla.exe.
    F3                    roll this tab's controls up / back down (or ▲ ▼)
    F4                    copy this tab's results as plain text
    Ctrl+P                command palette: any tab, any theme, graphics
-                         mode, copy, clear cache, quit — type to filter
+                         mode, copy, clear cache, work mode, quit — type
+                         to filter
    Ctrl+R                clear the response cache
    In a live list        (WIFI: LIVE AIR, BLUETOOTH, BT TRACKERS) click a
                          row to graph it, click it again to show only it;
@@ -2272,13 +2345,18 @@ same window as netzilla.exe.
                                      of this terminal (needs tkinter); also
                                      netzilla-window, and on Windows
                                      netzilla.exe. It takes --theme, --tab,
-                                     --graphics, --config and --offline, and:
+                                     --graphics, --config, --offline and
+                                     --work-mode, and:
      --font-size PX                  text size in pixels for this run
      --no-crt / --crt                without / with the glow and scanlines
    netzilla --no-probe               don't ask the terminal at start-up;
                                      detect from the environment only
    netzilla --offline                no network calls; local tools and
                                      your URLhaus snapshot keep working
+   netzilla --work-mode              without the free services that are for
+                                     personal or non-commercial use only,
+                                     for this run (section 6; SETTINGS can
+                                     keep it on)
    netzilla --update-oui             download the full IEEE OUI registry
    netzilla --update-urlhaus         download your own offline URLhaus
                                      snapshot from abuse.ch, with your free
@@ -2402,6 +2480,20 @@ same window as netzilla.exe.
  Section 11 lists every source with its terms, and the notices they ask
  for.
 
+ Work mode turns those off together: switch it on SETTINGS (F2) under
+ BEHAVIOUR, with Ctrl+P "Work mode", or for one run with --work-mode. Off
+ then are IP-API, VirusTotal, AbuseIPDB, abuse.ch's URLhaus, ThreatFox and
+ MalwareBazaar (and your URLhaus snapshot), Shodan InternetDB, RIPEstat,
+ MAC Vendors, Qualys SSL Labs and Ookla. netzilla doesn't ask them, doesn't
+ answer from what it cached from them before, and says "off in work mode"
+ where their answers would have been; TEST KEYS leaves their keys
+ untested. abuse.ch's Feodo Tracker and SSLBL stay on (abuse.ch makes them
+ CC0, for commercial use too), and so does GreyNoise Community, whose free
+ account allows internal business use. Work mode follows these services'
+ terms as they read in December 2026. It is a convenience, not legal
+ advice: the other services keep their own terms, so check the ones you
+ use at work.
+
  Caveats:
    * IP-API's free tier is HTTP-only (HTTPS is paid). The data is public
      geolocation, but it is a deliberate exception to HTTPS-everywhere.
@@ -2443,6 +2535,9 @@ same window as netzilla.exe.
      config.py         config.toml, credential schema, env > custom > default
      cache.py          SQLite TTL cache and quota counters
      services.py       async HTTP layer, vendor error parsing, rate headers
+     workmode.py       4.9.6: work mode, the free services whose terms are
+                       for personal or non-commercial use only, turned off
+                       together (services.py refuses them before its cache)
      render.py         Rich renderable helpers (themed panels and tables)
      themes.py         the seventeen palettes
      validators.py     local input validation (runs before any network call)
@@ -2509,7 +2604,8 @@ same window as netzilla.exe.
                        DNS wire format and the walk from the root servers)
      screens/          one module per tab; all inherit screens/base.py. 2.0 adds
                        lan, config_review and creds; 4.3 adds picking (pick
-                       a row of a live list, and show only it)
+                       a row of a live list, and show only it); 4.9.6 adds
+                       confirm (the question SUBMIT URL TO VT asks first)
      data/
        THIRD-PARTY-NOTICES.txt    the credits and notices for the data
                                   netzilla ships and the services it asks
@@ -2608,7 +2704,7 @@ same window as netzilla.exe.
      pip install -e ".[dev]"
      pytest -q
 
- 1193 checks, about six minutes, run on Linux: macOS and Windows are tested
+ 1230 checks, about six minutes, run on Linux: macOS and Windows are tested
  by faking them, with their tools' recorded output. One check opens
  netzilla's real window and is skipped where there is no display; GitHub
  runs it on Windows with every build of netzilla.exe. No network calls, no
@@ -2754,7 +2850,15 @@ same window as netzilla.exe.
      Auth-Key on SETTINGS, then run netzilla --update-urlhaus. If abuse.ch
      turns the download down, sign in at https://urlhaus.abuse.ch/api/,
      download an export there and load it with
-     netzilla --import-urlhaus FILE.
+     netzilla --import-urlhaus FILE. Section 4, "Adding URLhaus to
+     netzilla", has every step.
+
+ A panel says "off in work mode"
+     Work mode is on: the header says WORK MODE, and so does DASH's DATA &
+     CACHE panel. It turns off the free services that are for personal or
+     non-commercial use only (section 6). Switch it off on SETTINGS (F2)
+     under BEHAVIOUR, or with Ctrl+P "Work mode", when you use netzilla for
+     yourself. netzilla --work-mode turns it on for one run only.
 
  BLOCK CHECK refuses a network
      The free AbuseIPDB plan checks up to a /24. Split larger networks on the
@@ -3280,7 +3384,8 @@ same window as netzilla.exe.
        free for non-commercial use
        https://internetdb.shodan.io
    Team Cymru
-       IP-to-ASN mapping over DNS (BGP/ASN, DIAG)
+       IP-to-ASN mapping over DNS (BGP/ASN, DIAG; DISCOVERY when RIPEstat
+       can't answer, FLOW in work mode)
        free
        https://www.team-cymru.com/ip-asn-mapping
    VirusTotal

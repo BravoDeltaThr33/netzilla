@@ -21,6 +21,7 @@ from rich.panel import Panel
 from rich.text import Text
 
 from . import hostos
+from .clients.virustotal import SUBMIT_WARNING
 from .render import PANEL_BOX
 from .themes import Palette
 
@@ -394,8 +395,9 @@ HELP: dict[str, dict[str, ToolHelp]] = {
         ),
         "urlhaus": H(
             "Type a full URL or a bare host. Checks abuse.ch URLhaus for "
-            "malware-distribution listings. Falls back to your offline snapshot "
-            "(netzilla --update-urlhaus) if the API is unreachable.",
+            "malware-distribution listings with your free abuse.ch Auth-Key. "
+            "Falls back to your offline snapshot (netzilla --update-urlhaus) if "
+            "the API is unreachable. URLHAUS SNAPSHOT shows how to add URLhaus.",
             uses=(
                 "Is the link in this phishing email serving malware?",
                 "Has a compromised site of ours been listed?",
@@ -446,13 +448,13 @@ HELP: dict[str, dict[str, ToolHelp]] = {
                 "A URL VirusTotal has never seen, or last saw months ago.",
             ),
             targets=("https://www.example.com",),
-            note="The URL becomes visible to VirusTotal's community. Never submit "
-                 "internal URLs or links with tokens in them.",
+            note=SUBMIT_WARNING + " netzilla asks before it sends anything.",
         ),
         "snapshot": H(
             "No input needed. Shows the age and size of the offline URLhaus "
-            "database you downloaded, or how to download one with your free "
-            "abuse.ch Auth-Key (netzilla ships none: abuse.ch's terms).",
+            "database you downloaded or, step by step, how to add URLhaus to "
+            "netzilla with your free abuse.ch Auth-Key (netzilla ships none: "
+            "abuse.ch's terms).",
             uses=("Check how stale your offline fallback is before relying on it.",),
         ),
     },

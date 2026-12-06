@@ -313,6 +313,34 @@ PasswordPrompt {
     padding-bottom: 1;
 }
 
+/* ------------------------------------------------------- confirm modal */
+
+/* Asked before something that can't be taken back (SUBMIT URL TO VT). */
+ConfirmPrompt {
+    align: center middle;
+    background: $background 70%;
+}
+
+.confirm-box {
+    width: 78;
+    height: auto;
+    padding: 1 2;
+    background: $panel;
+    border: tall $warning;
+    border-title-color: $warning;
+    border-title-style: bold;
+    border-title-align: left;
+}
+
+.confirm-note {
+    height: auto;
+    color: $foreground;
+}
+
+.confirm-actions {
+    margin-top: 1;
+}
+
 /* ------------------------------------------------------------ credits */
 
 /* SETTINGS -> CREDITS (or Ctrl+P "Credits"): the whole list over the tabs. */

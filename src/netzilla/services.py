@@ -1,16 +1,17 @@
 """Shared runtime services: HTTP client, cache, quota, config.
 
 Every API client goes through Services.fetch(), which gives us one place for
-timeouts, caching, quota accounting, offline mode and error shaping. Clients
-never raise on a network failure — they return an ApiResult with ok=False so a
-slow or broken third party degrades one panel instead of crashing the app.
+timeouts, caching, quota accounting, offline mode, work mode and error
+shaping. Clients never raise on a network failure — they return an ApiResult
+with ok=False so a slow or broken third party degrades one panel instead of
+crashing the app.
 """
 
 from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 # httpx is imported where it is used rather than here: it pulls in about
 # a third of netzilla's start-up time, and a session that only touches the
@@ -20,6 +21,9 @@ from typing import Any
 
 from .cache import QUOTA_COUNTS_AS, QUOTA_LIMITS, Store
 from .config import Config
+
+if TYPE_CHECKING:  # for the annotations only
+    import httpx
 
 
 @dataclass
@@ -60,9 +64,13 @@ class MissingCredential(Exception):
 class Services:
     """Holds everything a client needs; one instance lives on the App."""
 
-    def __init__(self, config: Config, offline: bool = False) -> None:
+    def __init__(self, config: Config, offline: bool = False,
+                 work_mode: bool = False) -> None:
         self.config = config
         self.offline = offline
+        # Work mode (workmode.py): on when config.toml says so, or for one
+        # run with --work-mode. SETTINGS and the command palette change both.
+        self.work_mode = bool(work_mode or config.work_mode)
         self.store = Store(config.cache_path, enabled=config.cache_enabled)
         self._client: httpx.AsyncClient | None = None
         self._client_lock = asyncio.Lock()
@@ -118,6 +126,12 @@ class Services:
         the global timeout for slow services; `retries` re-attempts timeouts
         and connection errors (never HTTP errors).
         """
+        # Work mode first: an answer cached before it was switched on is
+        # still that service's answer.
+        blocked = self.work_mode_block(source)
+        if blocked is not None:
+            return blocked
+
         if cache_key and ttl > 0 and not self.bypass_cache:
             hit = self.store.get(cache_key)
             if hit is not None:
@@ -196,6 +210,23 @@ class Services:
             self.store.set(cache_key, payload, ttl)
 
         return ApiResult.success(source, payload, status_code=response.status_code)
+
+    # ---------------------------------------------------------- work mode
+    def work_mode_block(self, source: str) -> ApiResult | None:
+        """Work mode's refusal for `source`, or None when it may be asked.
+
+        Services.fetch() asks this first; so do the clients that would
+        otherwise answer before calling it (a missing key, the URLhaus
+        snapshot, SSL Labs' stored assessments)."""
+        if not self.work_mode:
+            return None
+        from . import workmode
+
+        service = workmode.service_for(source)
+        if service is None:
+            return None
+        return ApiResult.failure(source, workmode.message(service),
+                                 meta={"work_mode": service.name})
 
     # -------------------------------------------------------------- quota
     def _capture_rate_headers(self, source: str, headers) -> None:

@@ -51,6 +51,7 @@ class Options:
     graphics: str | None = None
     config_path: str | None = None
     offline: bool = False
+    work_mode: bool = False            # --work-mode: for this run, not saved
     font_size: int = 0                 # pixels; 0 = the saved size, else fit DASH
     crt: bool | None = None            # None = the saved choice
     selftest: float = 0.0              # seconds to run before saving a report and leaving

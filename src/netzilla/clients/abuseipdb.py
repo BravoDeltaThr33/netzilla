@@ -48,6 +48,9 @@ def _headers(services: Services) -> dict:
 
 
 async def check(services: Services, ip: str, max_age_days: int = 90) -> ApiResult:
+    blocked = services.work_mode_block("abuseipdb")
+    if blocked is not None:
+        return blocked
     try:
         headers = _headers(services)
     except MissingCredential as exc:
@@ -88,6 +91,9 @@ async def check_block(
     services: Services, network: str, max_age_days: int = FREE_BLOCK_MAX_AGE_DAYS
 ) -> ApiResult:
     """Every reported address inside a CIDR block (free plan: up to /24)."""
+    blocked = services.work_mode_block("abuseipdb-block")
+    if blocked is not None:
+        return blocked
     blocker = block_blocker(network)
     if blocker:
         return ApiResult.failure("abuseipdb-block", blocker)

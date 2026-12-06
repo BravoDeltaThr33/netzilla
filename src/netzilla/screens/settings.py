@@ -24,6 +24,11 @@ them, text everywhere else — how netzilla fits this terminal (the image
 protocol, the colours, the block characters: Auto finds the best each
 terminal has) and desktop notifications.
 
+BEHAVIOUR holds the request timeout, the cache and work mode (workmode.py),
+which turns off the free services whose terms are for personal or
+non-commercial use only. Work mode takes effect and is saved the moment it
+is switched.
+
 CREDITS opens the list of everything netzilla uses that other people made
 (screens/credits_view.py, from credits.py).
 """
@@ -34,6 +39,7 @@ from rich.text import Text
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Button, Input, Label, Select, Static, Switch
 
+from .. import workmode
 from ..config import COLOUR_MODES, CREDENTIAL_FIELDS, GLYPH_MODES, GRAPHICS_MODES, IMAGE_MODES
 from .base import ActionRow, CollapsibleControls, control_head, fit_action_rows
 from ..render import short_path, table_panel
@@ -59,6 +65,10 @@ DISPLAY_SELECTS = {
 }
 
 
+# One line, so SETTINGS still fits a 160 x 50 terminal; the message after
+# switching names the services, and README.txt section 6 explains.
+WORK_MODE_NOTE = "Work mode: turn off the non-commercial-only free services"
+
 SOURCE_LABELS = {
     "env": ("● ENVIRONMENT VARIABLE — overrides this field", "accent"),
     "custom": ("● CUSTOM KEY — your own saved value", "success"),
@@ -67,6 +77,12 @@ SOURCE_LABELS = {
 
 
 _short_path = short_path
+
+
+def _service_of(spec) -> str:
+    """The service a key box is for: 'AbuseIPDB' for "AbuseIPDB API Key",
+    'abuse.ch' for "abuse.ch Auth-Key (URLhaus)"."""
+    return spec.label.split(" API Key")[0].split(" Auth-Key")[0]
 
 
 class SettingsPane(CollapsibleControls, Vertical):
@@ -186,10 +202,12 @@ class SettingsPane(CollapsibleControls, Vertical):
                         with Horizontal(classes="switch-row"):
                             yield Switch(value=config.cache_enabled, id="sw-cache")
                             yield Static(
-                                "Cache API responses (strongly recommended — several "
-                                "free tiers are tight)",
+                                "Cache API responses (recommended: free tiers are tight)",
                                 classes="switch-note",
                             )
+                        with Horizontal(classes="switch-row"):
+                            yield Switch(value=self.app.services.work_mode, id="sw-work")
+                            yield Static(WORK_MODE_NOTE, classes="switch-note")
 
                     # -------------------------------- status and storage
                     yield Static("", id="settings-status", classes="result-panel")
@@ -316,6 +334,31 @@ class SettingsPane(CollapsibleControls, Vertical):
         widget.update(kv_panel(palette, "Keys and storage", rows,
                                subtitle="changes here take effect at once"))
 
+
+    def on_switch_changed(self, event: Switch.Changed) -> None:
+        """Work mode applies and is saved at once; the other switches wait
+        for SAVE SETTINGS."""
+        if event.switch.id != "sw-work":
+            return
+        event.stop()
+        if bool(event.value) == bool(self.app.services.work_mode):
+            return
+        on = self.app.set_work_mode(bool(event.value))  # type: ignore[attr-defined]
+        if on:
+            self._say(f"Work mode on and saved: {workmode.short_names()} are off.")
+        else:
+            self._say("Work mode off and saved: every service is available again.")
+
+    def refresh_work_mode(self) -> None:
+        """The switch follows work mode, whoever changed it."""
+        try:
+            switch = self.query_one("#sw-work", Switch)
+        except Exception:
+            switch = None
+        if switch is not None and switch.value != bool(self.app.services.work_mode):
+            with switch.prevent(Switch.Changed):
+                switch.value = bool(self.app.services.work_mode)
+        self._status_panel()
 
     def on_select_changed(self, event: Select.Changed) -> None:
         if event.select.id == "graphics-select":
@@ -519,6 +562,11 @@ class SettingsPane(CollapsibleControls, Vertical):
                 if source == "none":
                     rows.append([label, "—", Text("no credential set", style=palette.muted)])
                     continue
+                if services.work_mode_block(workmode.CREDENTIAL_SOURCES.get(key, "")):
+                    # Testing the key would be using the service.
+                    rows.append([label, source, Text("not tested: off in work mode",
+                                                     style=palette.warning)])
+                    continue
                 outcome = await call()
                 if outcome.ok and outcome.meta.get("key_rejected"):
                     verdict = Text(
@@ -577,15 +625,22 @@ class SettingsPane(CollapsibleControls, Vertical):
             label.update(Text(text, style=getattr(palette, colour_attr)))
 
         configured = sum(1 for f in CREDENTIAL_FIELDS if config.has(f.key))
+        # In work mode the keys of the services it turns off aren't needed.
+        services = self.app.services
+        off = [f for f in CREDENTIAL_FIELDS
+               if services.work_mode_block(workmode.CREDENTIAL_SOURCES.get(f.key, ""))]
         missing_required = [
-            f.label for f in CREDENTIAL_FIELDS if f.required and not config.has(f.key)
+            f.label for f in CREDENTIAL_FIELDS
+            if f.required and not config.has(f.key) and f not in off
         ]
+        tail = (" · off in work mode: " + workmode.and_list(_service_of(f) for f in off)
+                if off else "")
         widget = self.query_one("#settings-feedback", Static)
         if not missing_required:
             widget.update(
                 Text(
                     f"✔ {prefix}{configured}/{len(CREDENTIAL_FIELDS)} credentials "
-                    "set — every tab is unlocked.",
+                    f"set — every tab is unlocked.{tail}",
                     style=palette.success,
                 )
             )
@@ -593,7 +648,7 @@ class SettingsPane(CollapsibleControls, Vertical):
             widget.update(
                 Text(
                     f"{prefix}{configured}/{len(CREDENTIAL_FIELDS)} credentials set. "
-                    f"Still needed: {', '.join(missing_required)}",
+                    f"Still needed: {', '.join(missing_required)}{tail}",
                     style=palette.warning,
                 )
             )

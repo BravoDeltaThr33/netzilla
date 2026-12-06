@@ -11,6 +11,8 @@
     netzilla --terminal            show what netzilla detects about this terminal
     netzilla --window              netzilla in a window of its own (needs tkinter)
     netzilla --offline             local tools only, no network calls
+    netzilla --work-mode           without the free services that are for
+                                   personal or non-commercial use only
     netzilla ip 8.8.8.8 --json     one-shot scriptable lookup, no TUI
     netzilla subnet 10.0.0.0/22
     netzilla urlhaus example.com   live URLhaus, falling back to your snapshot
@@ -121,6 +123,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="disable all network calls; local tools keep working",
     )
     parser.add_argument(
+        "--work-mode", action="store_true",
+        help="turn off the free services whose terms are for personal or "
+             "non-commercial use only, for this run (SETTINGS can keep it on)",
+    )
+    parser.add_argument(
         "--json", action="store_true",
         help="with a one-shot command, print raw JSON for piping",
     )
@@ -214,6 +221,11 @@ def _main(argv: list[str] | None = None) -> int:
         return _terminal_report(args)
     if args.update_oui:
         return _update_oui()
+    if args.import_urlhaus or args.update_urlhaus:
+        refused = _work_mode_refusal(args, "urlhaus")
+        if refused:
+            print(f"netzilla: {refused}", file=sys.stderr)
+            return 1
     if args.import_urlhaus:
         return _import_urlhaus(args.import_urlhaus)
     if args.update_urlhaus:
@@ -244,9 +256,21 @@ def _main(argv: list[str] | None = None) -> int:
         images=args.images,
         colours=args.colours,
         glyphs=args.glyphs,
+        work_mode=args.work_mode,
     )
     app.run()
     return 0
+
+
+def _work_mode_refusal(args, source: str) -> str:
+    """Work mode's refusal for `source` (from --work-mode or config.toml),
+    or "" when it may be used."""
+    from . import workmode
+
+    if not (args.work_mode or Config.load(args.config).work_mode):
+        return ""
+    service = workmode.service_for(source)
+    return workmode.message(service) if service else ""
 
 
 def _terminal_report(args) -> int:
@@ -310,7 +334,7 @@ async def _one_shot(args) -> int:
     from .services import Services
 
     config = Config.load(args.config)
-    services = Services(config, offline=args.offline)
+    services = Services(config, offline=args.offline, work_mode=args.work_mode)
     try:
         payload = await _dispatch(services, args.command, args.target or "")
     finally:
@@ -353,7 +377,9 @@ async def _dispatch(services, command: str, target: str):
             if vendor is None and kind != "random":
                 remote = await macvendors.lookup(services, mac)
                 vendor = remote.data if remote.ok else None
-                source = "macvendors.com" if remote.ok else "not found"
+                source = ("macvendors.com" if remote.ok
+                          else "local only: macvendors.com is off in work mode"
+                          if remote.meta.get("work_mode") else "not found")
             return {"mac": mac, "oui": mac_oui(mac), "vendor": vendor,
                     "address_type": kind, "source": source}
 

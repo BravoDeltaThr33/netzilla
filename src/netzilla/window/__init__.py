@@ -40,6 +40,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", help="path to an alternative config.toml")
     parser.add_argument("--offline", action="store_true",
                         help="disable all network calls; local tools keep working")
+    parser.add_argument("--work-mode", action="store_true",
+                        help="turn off the free services whose terms are for personal "
+                             "or non-commercial use only, for this run")
     parser.add_argument("--font-size", type=int, default=0, metavar="PX",
                         help="text size in pixels (default: the size you last chose, "
                              "or the size at which DASH's 160 x 50 fits the screen)")
@@ -71,6 +74,7 @@ def main(argv: list[str] | None = None) -> int:
 
     options = Options(theme=args.theme, tab=args.tab, graphics=args.graphics,
                       config_path=args.config, offline=args.offline,
+                      work_mode=args.work_mode,
                       font_size=max(0, args.font_size), crt=args.crt,
                       selftest=max(0.0, args.selftest), report=args.report,
                       screenshot=args.screenshot,
@@ -122,7 +126,7 @@ def run(options, log=None) -> int:
     plot.SCANLINES = not window.painter.crt
     app = NetzillaApp(config_path=options.config_path, theme_name=options.theme,
                       offline=options.offline, start_tab=options.tab,
-                      graphics=options.graphics)
+                      graphics=options.graphics, work_mode=options.work_mode)
     truecolour(app)
     window.start(app)
     if window.error is not None:

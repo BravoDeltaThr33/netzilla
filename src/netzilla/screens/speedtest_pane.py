@@ -153,6 +153,15 @@ class SpeedTestPane(LookupPane):
 
     # ---------------------------------------------------------------- Ookla
     async def _ookla(self) -> None:
+        blocked = self.services.work_mode_block("ookla")
+        if blocked is not None:
+            await self.begin()
+            await self.finish()
+            await self.push_warning(
+                "Ookla test",
+                (blocked.error or "") + "\n\nRUN SPEED TEST (Cloudflare's, built in) "
+                "still works in work mode.")
+            return
         if not speed.available():
             await self.begin("No Ookla backend found")
             await self.finish()

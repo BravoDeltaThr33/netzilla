@@ -5,10 +5,11 @@ breathing a storm of energy at the title. Its breath is alive — it rolls
 through the theme's own bright colours (primary, accent, success, warning,
 error, one of each hue, in hue order) in waves that leave its jaws and run
 out to the title, its brightness rippling as they go: FIRE_FRAMES frames,
-one every FIRE_EVERY seconds, a seamless loop. On the right, Tokyo at night:
-Tokyo Tower, the Skytree, the towers of the bay and the Rainbow Bridge.
+one every FIRE_EVERY seconds, a seamless loop. On the right, a city at
+night: the CCTV tower's loop, two tall towers, the Bird's Nest and the
+Water Cube, with the old city's roofs below (4.9.6; Tokyo until then).
 
-Both are pictures shipped with netzilla (data/beast.png, data/tokyo.png;
+Both are pictures shipped with netzilla (data/beast.png, data/skyline.png;
 their brightness alone, plus data/beast-fire.png marking the breath),
 coloured from the theme as they are drawn: dark parts fall away to the
 background, the rest takes the primary colour and the hottest parts burn
@@ -68,7 +69,7 @@ class Picture:
 
 PICTURES = {
     "beast": Picture("beast.png", 1.3, "right"),
-    "city": Picture("tokyo.png", 1.3, "left"),
+    "city": Picture("skyline.png", 1.3, "left"),
 }
 FIRE_MASK = "beast-fire.png"     # where the beast's breath is, on beast.png
 BEAST = DATA / PICTURES["beast"].file

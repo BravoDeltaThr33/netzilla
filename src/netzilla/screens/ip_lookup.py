@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 
+from .. import workmode
 from ..clients import abuseipdb, greynoise, ip_api, iplogs, virustotal
 from ..render import group, kv_panel, table_panel, text_panel, verdict_line
 from ..validators import ValidationError, valid_ip
@@ -77,6 +78,14 @@ class IPLookupPane(LookupPane):
 
         if not resolved:
             await self.finish()
+            if workmode.is_block(geo):
+                await self.push_warning(
+                    "Type an address",
+                    "With the box empty, netzilla asks IP-API for your own public "
+                    "address, and work mode turns IP-API off. Type the address "
+                    "to look up.",
+                )
+                return
             await self.push_warning(
                 "No address to enrich",
                 "IP-API did not return an address, so the threat panels were skipped.",

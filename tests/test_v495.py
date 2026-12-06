@@ -91,41 +91,34 @@ def _section(text: str, start: str, end: str) -> str:
 
 # ----------------------------------------------------------- version
 def test_version_is_495():
+    """The credits list arrived in 4.9.5; later releases keep it."""
     try:
         import tomllib
     except ModuleNotFoundError:  # Python 3.10
         import tomli as tomllib
 
-    assert __version__ == "4.9.5"
+    assert tuple(int(p) for p in __version__.split(".")[:3]) >= (4, 9, 5), __version__
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert project["project"]["version"] == __version__
 
 
 def test_docs_name_495():
+    """4.9.5's entry stays in the history; test_v496 checks the version the
+    docs are written for now."""
     readme_txt = (ROOT / "README.txt").read_text(encoding="utf-8")
-    assert " netzilla 4.9.5\n" in readme_txt
     assert " 4.9.5 — a credits list for everything netzilla uses." in readme_txt
-    assert readme_txt.count("tar -xzf netzilla-4.9.5.tar.gz") == 4
     assert "netzilla-4.9.4.tar.gz" not in readme_txt
-    assert "(any 1.x, 2.x, 3.x or 4.x -> 4.9.5)" in readme_txt
-    readme_md = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "Version 4.9.5." in readme_md and "**4.9.5**" in readme_md
-    assert "netzilla-4.9.5.tar.gz" in readme_md
-    friend = (ROOT / "INSTALL-FOR-FRIEND.txt").read_text(encoding="utf-8")
-    assert "Installing netzilla 4.9.5" in friend
-    assert friend.count("netzilla-4.9.5-friend.tar.gz") == 4
-    assert "4.9.4" not in friend
+    assert "**4.9.5**" in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "4.9.4" not in (ROOT / "INSTALL-FOR-FRIEND.txt").read_text(encoding="utf-8")
 
 
 def test_docs_test_counts_agree():
+    """4.9.5's entry keeps its own count; test_v496 checks today's total."""
     readme_txt = (ROOT / "README.txt").read_text(encoding="utf-8")
     readme_md = (ROOT / "README.md").read_text(encoding="utf-8")
     this = _section(readme_txt, " 4.9.5 — ", " 4.9.4 — ")
     entry = re.search(r"\n     (\d+) tests \((\d+) new\)\.", this)
     assert entry, "4.9.5's entry gives its test count"
-    total = entry.group(1)
-    assert f" {total} checks, about six minutes," in readme_txt
-    assert f"\n{total} tests, all offline:" in readme_md
     assert "@@" not in readme_txt and "@@" not in readme_md
 
 
