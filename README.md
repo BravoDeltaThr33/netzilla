@@ -9,7 +9,7 @@ Twenty-one tabs, seventeen dark colour themes, **free and open data sources
 only**, and zero setup to start using most of it. Runs on **Linux, macOS and
 Windows**, in a terminal or in a window of its own (`netzilla.exe` on
 Windows), with pixel graphs wherever the terminal can draw them and clean
-text everywhere else. **Version 4.9.2.**
+text everywhere else. **Version 4.9.3.**
 
 ![LIVE AIR in kitty — every Wi-Fi network graphed live](docs/showcase/live-air.gif)
 
@@ -17,6 +17,12 @@ text everywhere else. **Version 4.9.2.**
 troubleshooting tip, and what changed in each release.
 
 ## What's new in 4.9
+
+**4.9.3** puts DASH's panels in a new order: NETWORK and its live NETWORK
+PULSE graphs (now two rows taller) share the top row, THIS MACHINE, TERMINAL
+and LOCAL TOOLING fill the middle, and API QUOTA, API KEYS and DATA & CACHE
+sit at the bottom. It still fits a 160 × 50 terminal wherever 4.9.2 did,
+before and after REFRESH.
 
 **4.9.2** checks every button against what it does and what its card says,
 and fixes what didn't match: QUICK CHECK and OPENSSL HANDSHAKE take an IP
@@ -65,7 +71,7 @@ size and whether it draws sextants itself, and takes the best of each.
 
 | Tab | What it does |
 |---|---|
-| **DASH** | This machine, the network (public IP, DNS, Wi-Fi), the terminal and how graphs are drawn, local tools, key sources, a live NETWORK PULSE graph and API quota, on one 160 × 50 screen |
+| **DASH** | The network (public IP, DNS, Wi-Fi) beside a live NETWORK PULSE graph; this machine, the terminal and how graphs are drawn, local tools; API quota, key sources and data — three rows on one 160 × 50 screen |
 | **IP LOOKUP** | One address, five independent reputation/geo opinions in parallel |
 | **SUBNET** | IPv4/IPv6 CIDR maths, splitting, host fitting, range → CIDR |
 | **DNS/WHOIS** | `dig`/`whois`, RDAP, DoH resolver-disagreement check, typosquat scan; DNS-over-HTTPS and a built-in DIG +TRACE when `dig` is missing |
@@ -138,7 +144,7 @@ Then, on any of them:
 
 ```bash
 cd ~/Downloads
-tar -xzf netzilla-4.9.2.tar.gz   # or: git clone https://github.com/BravoDeltaThr33/netzilla
+tar -xzf netzilla-4.9.3.tar.gz   # or: git clone https://github.com/BravoDeltaThr33/netzilla
 cd netzilla
 pipx install .                   # upgrading: pipx install --force . (settings are kept)
 netzilla                         # opens on DASH
@@ -360,7 +366,7 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-1110 tests, all offline: recorded or mocked responses, a fake terminal, macOS
+1131 tests, all offline: recorded or mocked responses, a fake terminal, macOS
 and Windows faked with their tools' recorded output and the Windows API
 structures built byte by byte, and fake DNS servers, sockets and Windows
 console. They press every button on every tab and every documented key, in

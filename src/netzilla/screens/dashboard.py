@@ -9,7 +9,10 @@ the one network fact DASH can't know locally: your public IP.
 
 The panels sit side by side in as many columns as the window has room for
 (three on a wide terminal, two on a medium one, one on a narrow one), so the
-whole overview fits on one screen without scrolling.
+whole overview fits on one screen without scrolling. On a wide terminal
+they make three rows: NETWORK beside its live NETWORK PULSE on top; THIS
+MACHINE, TERMINAL and LOCAL TOOLING in the middle; API QUOTA, API KEYS and
+DATA & CACHE at the bottom.
 
 In a terminal that can show images (kitty, Ghostty; Windows Terminal and
 WezTerm through Sixel) the banner is redrawn in pixels — lit tubes in the
@@ -57,6 +60,10 @@ BANNER = "\n".join(line.ljust(_WIDTH) for line in _ART)
 MIN_COLUMN = 46
 PULSE_EVERY = 1.0          # seconds between NETWORK PULSE samples
 PULSE_KEEP = 400           # samples kept (more than the widest graph shows)
+# The pulse graphs' height in rows. With their caption and axis the pulse is
+# as tall as NETWORK beside it once REFRESH has added the public IP, so
+# the top row keeps its height when it does.
+PULSE_ROWS = 7
 
 # What each credential unlocks, for the API KEYS panel.
 UNLOCKS = {
@@ -525,34 +532,39 @@ class DashboardPane(LookupPane):
                 "F4 copies this page")
 
     # ------------------------------------------------------------ the rows
+    # Top: NETWORK beside its live NETWORK PULSE (two columns wide). Middle:
+    # THIS MACHINE, TERMINAL and LOCAL TOOLING. Bottom: API QUOTA, API KEYS
+    # and DATA & CACHE.
     def _render_rows(self) -> None:
         try:
-            first = self.query_one("#dash-row-1", Static)
             second = self.query_one("#dash-row-2", Static)
+            third = self.query_one("#dash-row-3", Static)
         except Exception:
             return
-        first.update(PanelGrid([self._machine_panel(), self._network_panel(),
-                                self._terminal_panel()], min_width=MIN_COLUMN, max_cols=3))
-        second.update(PanelGrid([self._tooling_panel(), self._keys_panel(),
-                                 self._data_panel()], min_width=MIN_COLUMN, max_cols=3))
         self._render_pulse_row()
+        second.update(PanelGrid([self._machine_panel(), self._terminal_panel(),
+                                 self._tooling_panel()], min_width=MIN_COLUMN, max_cols=3))
+        third.update(PanelGrid([self._quota_panel(), self._keys_panel(),
+                                self._data_panel()], min_width=MIN_COLUMN, max_cols=3))
 
     def _row_width(self) -> int:
         try:
-            width = self.query_one("#dash-row-3", Static).size.width
+            width = self.query_one("#dash-row-1", Static).size.width
         except Exception:
             width = 0
         return width or max(40, int(self.size.width) - 4)
 
     def _render_pulse_row(self) -> None:
+        """The top row, redrawn with every pulse sample: NETWORK, then the
+        pulse graphs, built exactly as wide as the cell they land in."""
         try:
-            third = self.query_one("#dash-row-3", Static)
+            first = self.query_one("#dash-row-1", Static)
         except Exception:
             return
         width = self._row_width()
-        layout = grid_layout(width, [2, 1], min_width=MIN_COLUMN, max_cols=3)
-        pulse_width = layout[0][0][1]
-        third.update(PanelGrid([(self._pulse_panel(pulse_width), 2), self._quota_panel()],
+        layout = grid_layout(width, [1, 2], min_width=MIN_COLUMN, max_cols=3)
+        pulse_width = next(cell for row in layout for index, cell in row if index == 1)
+        first.update(PanelGrid([self._network_panel(), (self._pulse_panel(pulse_width), 2)],
                                min_width=MIN_COLUMN, max_cols=3))
 
     # ------------------------------------------------------------ panels
@@ -704,13 +716,15 @@ class DashboardPane(LookupPane):
         oui_count = self._facts.get("oui")
         from ..render import short_path
 
+        store = self.services.store
+        # The cache and what it holds share a line, so the bottom row's three
+        # panels are each six lines tall and the overview fits 160 x 50.
         return kv_panel(self.palette, "Data & cache", [
             ("Config", short_path(config.path, 30)),
             ("Theme", config.theme),
             ("URLhaus snapshot", snap_text),
             ("Vendor table", f"{oui_count:,} prefixes" if oui_count else None),
-            ("Cached answers", self.services.store.cache_size()),
-            ("Cache", "on" if self.services.store.enabled else "off"),
+            ("Cache", f"{'on' if store.enabled else 'off'} · {store.cache_size():,} answers"),
             ("Offline mode", self.services.offline),
         ], subtitle="SETTINGS to edit")
 
@@ -749,7 +763,7 @@ class DashboardPane(LookupPane):
                 del self._pulse_down[:-PULSE_KEEP], self._pulse_up[:-PULSE_KEEP]
         self._pulse_prev = (now, counters)
         try:
-            row = self.query_one("#dash-row-3", Static)
+            row = self.query_one("#dash-row-1", Static)
         except Exception:
             return
         if self._facts and row.is_on_screen:
@@ -779,7 +793,7 @@ class DashboardPane(LookupPane):
 
             gutter = max(len(unit(v)) for v in (peak, peak / 2, 0.0))
             graph = LineGraph(list(values), floor=0.0, ceil=peak,
-                              width=max(8, each - gutter - 2), height=5,
+                              width=max(8, each - gutter - 2), height=PULSE_ROWS,
                               label=unit, colour=colour)
             now = values[-1] if values else 0.0
             caption = Text(f"{arrow} {label} ", style=f"bold {palette.secondary}")

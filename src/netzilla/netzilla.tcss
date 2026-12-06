@@ -397,9 +397,15 @@ PickList:focus {
 }
 
 /* DASH's control box is one line of description over two buttons, with no
-   blank line between them, so the whole overview fits a 160 x 50 screen. */
+   blank line between them, and the overview's status line sits right under
+   it (as when F3 rolls the controls up), so the whole overview fits a
+   160 x 50 screen. */
 DashboardPane .control-head > .pane-desc {
     padding: 0;
+}
+
+DashboardPane .control-bar {
+    margin-bottom: 0;
 }
 
 DashboardPane .action-grid {

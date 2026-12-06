@@ -1,5 +1,5 @@
 ===============================================================================
- netzilla 4.9.2
+ netzilla 4.9.3
  A retro terminal toolkit for network administrators
  Runs on Linux, macOS and Windows, in a terminal or a window of its own
  Free and open data sources only · pixel graphs in kitty, Ghostty,
@@ -31,6 +31,22 @@ openssl, ping, traceroute, mtr) that no API should be replacing.
 -------------------------------------------------------------------------------
  1. WHAT'S NEW
 -------------------------------------------------------------------------------
+
+ 4.9.3 — DASH's panels in a new order.
+
+   DASH now reads from the network down. Three rows of panels:
+     top       NETWORK, with the live NETWORK PULSE graphs beside it
+     middle    THIS MACHINE, TERMINAL and LOCAL TOOLING
+     bottom    API QUOTA, API KEYS and DATA & CACHE
+   The pulse graphs are two rows taller, as tall as NETWORK once REFRESH
+   has added your public IP, so the top row keeps its height when it does.
+   The borders still line up from row to row, and the whole overview still
+   fits a 160 x 50 terminal, before and after REFRESH, wherever 4.9.2's
+   did: DATA & CACHE shows the cache and the answers it holds on one line,
+   and DASH's status line sits right under its controls. On a narrower
+   terminal the panels keep the same order, two to a row or one.
+     1131 tests (21 new).
+
 
  4.9.2 — every button checked against what it does and what it says.
 
@@ -1419,10 +1435,10 @@ openssl, ping, traceroute, mtr) that no API should be replacing.
 
 Twenty-one tabs, switched with the mouse or the left/right arrow keys:
 
-  DASH         This machine, the network (public IP, DNS, Wi-Fi), the
-               terminal, local tools, key sources, a live network pulse
-               graph and API quota — side by side, on one screen, under the
-               NETZILLA title with a picture either side
+  DASH         The network (public IP, DNS, Wi-Fi) beside a live network
+               pulse graph; this machine, the terminal and local tools; API
+               quota, key sources and data — three rows on one screen, under
+               the NETZILLA title with a picture either side
   IP LOOKUP    One address, five independent opinions in parallel; /24 check
   SUBNET       IPv4/IPv6 CIDR maths, splitting, host fitting, range -> CIDR
   DNS/WHOIS    dig/whois, RDAP, DoH resolver check, typosquat, VT reputation;
@@ -1586,7 +1602,7 @@ a terminal (Ctrl+Alt+T opens one on both).
  STEP 4 — Unpack and install netzilla
  ------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.2.tar.gz
+     tar -xzf netzilla-4.9.3.tar.gz
      cd netzilla
      pipx install .
 
@@ -1667,7 +1683,7 @@ Apple Silicon and Intel Macs. Commands go in Terminal.app or iTerm2.
  STEP 3 — Unpack and install netzilla
  -------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.2.tar.gz
+     tar -xzf netzilla-4.9.3.tar.gz
      cd netzilla
      pipx install .
 
@@ -1768,7 +1784,7 @@ same window as netzilla.exe.
  STEP 3 — Unpack and install netzilla
  ------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.2.tar.gz
+     tar -xzf netzilla-4.9.3.tar.gz
      cd netzilla
      pipx install .
 
@@ -1914,10 +1930,10 @@ same window as netzilla.exe.
 
 -------------------------------- 3e. ALL SYSTEMS --------------------------------
 
- UPGRADING FROM AN EARLIER VERSION (any 1.x, 2.x, 3.x or 4.x -> 4.9.2)
+ UPGRADING FROM AN EARLIER VERSION (any 1.x, 2.x, 3.x or 4.x -> 4.9.3)
  ----------------------------------------------------------------------
      cd ~/Downloads
-     tar -xzf netzilla-4.9.2.tar.gz
+     tar -xzf netzilla-4.9.3.tar.gz
      cd netzilla
      pipx install --force .
      pipx inject netzilla speedtest-cli      # optional; --force wipes it
@@ -2487,7 +2503,7 @@ same window as netzilla.exe.
      pip install -e ".[dev]"
      pytest -q
 
- 1110 checks, about six minutes, run on Linux: macOS and Windows are tested
+ 1131 checks, about six minutes, run on Linux: macOS and Windows are tested
  by faking them, with their tools' recorded output. One check opens
  netzilla's real window and is skipped where there is no display; GitHub
  runs it on Windows with every build of netzilla.exe. No network calls, no

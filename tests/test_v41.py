@@ -13,7 +13,6 @@ from __future__ import annotations
 import asyncio
 import io
 
-import pytest
 from rich.console import Console
 from rich.panel import Panel
 
@@ -199,12 +198,13 @@ def test_dash_logo_is_centred(tmp_path):
 
 
 def test_dash_uses_three_columns_wide_and_fewer_narrow(tmp_path):
+    # Since 4.9.3 the middle row is THIS MACHINE, TERMINAL, LOCAL TOOLING.
     _, _, wide, _ = _dash(tmp_path, (160, 50))
     row = next(line for line in wide.splitlines() if "THIS MACHINE" in line)
-    assert "NETWORK" in row and "TERMINAL" in row
+    assert "TERMINAL" in row and "LOCAL TOOLING" in row
     _, _, narrow, _ = _dash(tmp_path, (90, 50))
     row = next(line for line in narrow.splitlines() if "THIS MACHINE" in line)
-    assert "NETWORK" not in row and "TERMINAL" not in row
+    assert "TERMINAL" not in row and "LOCAL TOOLING" not in row
 
 
 def test_the_pulse_samples_the_default_interface(tmp_path, monkeypatch):
